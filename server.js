@@ -31,6 +31,9 @@ app.use(express.static('public'));
 app.use('/image-game', (req, res, next) => /\.(jpe?g|png|gif|webp|avif|svg)$/i.test(req.path) ? next() : res.sendStatus(404), express.static(IMG_ROOT));
 
 // ── 설정: 필요하면 숫자만 바꾸세요 (모든 게임은 개인전이에요) ──
+// 게임 진행 순서: 'quiz'=초성 퀴즈, 'image'=이미지 게임, 'race'=달리기. 순서를 바꾸거나 빼려면 여기만 고치세요.
+const GAME_ORDER = ['quiz', 'image', 'race'];
+const GAME_NAMES = { quiz: '초성 퀴즈', image: '이미지 게임', race: '달리기' };
 const QSEC = 15;                     // 초성 문제당 제한시간(초)
 const QUIZ_MAX = 0;                  // 0이면 questions.js 전체 출제, 숫자면 위에서부터 그 개수만 (리허설할 때 5 등으로)
 const QUIZ_FIRST_ONLY = false;       // 초성 퀴즈도 "최초 정답자 1명만 점수"로 하려면 true
@@ -41,19 +44,19 @@ const IMG_ON_PHONE = false;          // 이미지 퀴즈: false면 관리자(큰
 const IMG_OFFLINE = false;           // true: 정답을 현장에서 말로 맞히고 관리자가 점수를 직접 줘요 / false: 폰에서 입력
 const IMG_POINTS = 80;               // 이미지 퀴즈: 가장 먼저 맞힌 1명이 받는 점수 (초성 1등 점수 50+30과 같게)
 const IMG_DIR = '/image-game/';
-const VERSION = 'v8';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v13';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const TAP_POINT = 1;                 // 달리기: 터치 1번당 점수 (터치 횟수에 비례, 등수 보너스는 없어요)
 
 const QS = QUIZ_MAX ? CHO.slice(0, QUIZ_MAX) : CHO;
 const S = { phase: 'idle', players: {}, qi: 0, qn: 0, q: null, qStart: 0, correct: {}, winner: null, awards: [],
-  ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], timer: null, gen: 0 };
+  ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0 };   // gi: 지금까지 시작한 게임 수
 const norm = s => String(s).replace(/\s/g, '').toLowerCase();
 const shown = a => a.filter(x => !x.startsWith('~')).join(' / ');
 const list = () => Object.values(S.players);
 const ranked = () => list().sort((a, b) => b.score - a.score);
-const free = () => ['idle', 'quizRank', 'raceRank', 'imgRank'].includes(S.phase);
+const free = () => ['idle', 'gameEnd', 'finalRank'].includes(S.phase);
 const top5 = () => list().filter(p => p.taps > 0).sort((a, b) => b.taps - a.taps).slice(0, 5);
 const IMG_PH = ['img', 'imgWon', 'imgReveal'];
 const imgNo = () => S.iq && S.iq.practice ? S.ik : S.ik - PRACTICE_N;   // 연습 문제는 1·2번, 본 문제는 1~20번으로 세요
@@ -81,9 +84,11 @@ function push(force) {
     correctN: Object.keys(S.correct).length, winner: S.winner, firstOnly: isImg ? true : QUIZ_FIRST_ONLY,
     offline: IMG_OFFLINE, awards: isImg ? S.awards : [], practice: isImg && !!S.iq.practice, imgTodo: IMG_TODO,
     online: o.filter(p => p.sid).length, total: o.length,
-    board: o.slice(0, 200).map(p => ({ id: p.id, name: p.name, score: p.score, gain: p.score - p.mark, on: !!p.sid })),
+    board: o.slice(0, 300).map(p => ({ id: p.id, name: p.name, score: p.score, gain: p.score - p.mark, on: !!p.sid })),
     raceTop: showTop ? top5().map(p => ({ id: p.id, name: p.name, taps: p.taps })) : [],
-    raceRes: ['raceEnd', 'raceRank'].includes(S.phase) ? S.raceRes : [],
+    raceRes: S.phase === 'raceEnd' ? S.raceRes : [],
+    rankStep: S.rankStep,
+    order: GAME_ORDER.map(g => GAME_NAMES[g]), gi: S.gi, nextGame: S.gi < GAME_ORDER.length ? GAME_NAMES[GAME_ORDER[S.gi]] : null, finalGame: S.gi >= GAME_ORDER.length,
   });
 }
 setInterval(() => push(true), 1000);
@@ -112,16 +117,21 @@ function revealQ() {   // 관리자가 "정답 확인"을 누르면 참가자 �
   list().forEach(p => p.sid && io.to(p.sid).emit('reveal', { answer, ok: !!S.correct[p.id] }));
   push(true);
 }
-function next() {   // 다음 문제. 마지막 문제였다면 순위 발표로 넘어가요
+function next() {   // 다음 문제. 마지막 문제였다면 게임이 끝나요
   if (S.phase !== 'quizReveal') return;
-  if (S.qi >= QS.length) return rank();
+  if (S.qi >= QS.length) return endGame();
   ask();
 }
-function rank() {   // 게임이 끝났을 때 관리자 화면에 순위 발표
-  if (S.phase === 'quizReveal') S.phase = 'quizRank';
-  else if (S.phase === 'raceEnd') S.phase = 'raceRank';
-  else if (S.phase === 'imgReveal' && !(S.iq.practice && S.ii < IMGS.length)) S.phase = 'imgRank';   // 연습 문제 직후에는 순위 발표로 건너뛸 수 없어요 (다음은 본 게임)
-  else return;
+function endGame() {   // 한 게임이 끝났어요. 게임별 순위는 알려주지 않고, 모든 게임이 끝난 뒤 "최종 순위 발표"에서만 공개해요
+  const practiceNext = S.phase === 'imgReveal' && S.iq.practice && S.ii < IMGS.length;   // 연습 문제 직후에는 끝낼 수 없어요 (다음은 본 게임)
+  if (!(S.phase === 'quizReveal' || S.phase === 'raceEnd' || (S.phase === 'imgReveal' && !practiceNext))) return;
+  S.phase = 'gameEnd';
+  if (S.gi >= GAME_ORDER.length) return finalRank();   // 마지막 게임이 끝나면 바로 최종 순위 발표 화면으로 넘어가요
+  io.emit('phase', phaseView()); push(true);
+}
+function finalRank() {   // 모든 게임이 끝난 뒤 전체 순위 발표 (3등 → 2등 → 1등 → 전체 순서로 하나씩)
+  if (!free()) return;
+  S.phase = 'finalRank'; S.rankStep = 0;
   io.emit('phase', phaseView()); push(true);
 }
 
@@ -129,7 +139,7 @@ function rank() {   // 게임이 끝났을 때 관리자 화면에 순위 발표
 function imgNext() {
   if (free()) return startImg();
   if (S.phase === 'img' || S.phase === 'imgWon') return revealImg();
-  if (S.phase === 'imgReveal') return S.ii >= IMGS.length ? rank() : askImg();
+  if (S.phase === 'imgReveal') return S.ii >= IMGS.length ? endGame() : askImg();
 }
 function startImg() {
   if (!IMGS.length) return;
@@ -175,7 +185,33 @@ function endRace() {
   list().forEach(p => p.sid && io.to(p.sid).emit('raceEnd', {}));
   push(true);
 }
-function stop() { S.gen++; clearTimeout(S.timer); S.phase = 'idle'; io.emit('phase', phaseView()); push(true); }
+function toIdle() { S.gen++; clearTimeout(S.timer); S.phase = 'idle'; io.emit('phase', phaseView()); push(true); }
+function stop() { if (!free() && S.gi > 0) S.gi--; toIdle(); }   // 진행 중인 게임을 중단하면, 그 게임부터 다시 시작할 수 있어요
+
+// ── 진행 버튼: 정해진 순서대로 알아서 다음 단계로 넘어가요 ──
+function startNext() {   // 순서대로 다음 게임 시작. 더 이상 게임이 없으면 최종 순위 발표
+  while (S.gi < GAME_ORDER.length) {
+    const g = GAME_ORDER[S.gi++];
+    if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'race') startRace();
+    if (!free()) return;   // 게임이 시작됐어요 (문제가 하나도 없는 게임은 건너뛰어요)
+  }
+  finalRank();
+}
+function advance() {
+  switch (S.phase) {
+    case 'idle': case 'gameEnd': return startNext();
+    case 'quizWait': return revealQ();
+    case 'quizReveal': return next();
+    case 'img': case 'imgWon': case 'imgReveal': return imgNext();
+    case 'raceEnd': return endGame();
+    case 'finalRank': if (S.rankStep < 4) { S.rankStep++; push(true); } return;   // 3등 → 2등 → 1등 → 전체 순위
+  }   // 문제 진행 중·달리기 중에는 기다려요
+}
+function manualStart(g) {   // 수동 조작: 원하는 게임을 처음부터 다시 시작하고, 순서는 그 게임 다음부터 이어가요
+  if (!free()) return;
+  const i = GAME_ORDER.indexOf(g); if (i >= 0) S.gi = i + 1;
+  if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'race') startRace();
+}
 
 const fails = {};
 io.on('connection', s => {
@@ -195,6 +231,12 @@ io.on('connection', s => {
     cb({ ok: 1, name: p.name });
     s.emit('phase', phaseView());
     push();
+  });
+  s.on('rename', (name, cb) => {   // 참가자가 이름을 바꿔요 (점수는 그대로)
+    if (!me || typeof cb !== 'function') return;
+    const n = String(name || '').trim().slice(0, 8);
+    if (!n) return cb({ err: '이름을 입력해 주세요.' });
+    me.name = n; cb({ ok: 1, name: n }); push(true);
   });
   s.on('answer', (t, cb) => {
     if (!me || typeof cb !== 'function' || S.correct[me.id]) return;
@@ -230,12 +272,11 @@ io.on('connection', s => {
     s.isAdmin = true; s.join('admin'); cb({ ok: 1 }); push(true);
   });
   const A = (ev, fn) => s.on(ev, (...a) => { if (s.isAdmin) fn(...a); });
-  A('startQuiz', startQuiz);
-  A('reveal', revealQ);
-  A('next', next);
-  A('rank', rank);
-  A('imgNext', imgNext);
-  A('race', () => startRace());
+  A('rank', endGame);   // 수동 조작: 게임 끝내기
+  A('advance', advance);
+  A('manual', g => manualStart(String(g)));
+  A('skip', () => { if (free() && S.gi < GAME_ORDER.length) { S.gi++; push(true); } });   // 다음 게임 건너뛰기
+  A('restartOrder', () => { S.gi = 0; toIdle(); });                                       // 게임 순서를 처음부터
   A('stop', stop);
   A('award', (id, pts) => {   // 관리자가 직접 점수 주기 (이미지 게임 중에만)
     const p = S.players[id]; pts = Math.round(Number(pts));
@@ -247,9 +288,9 @@ io.on('connection', s => {
     const p = S.players[a.id]; if (p) p.score -= a.pts;
     S.awards.splice(i, 1); push(true);
   });
-  A('resetScores', () => { list().forEach(p => { p.score = 0; p.mark = 0; p.taps = 0; }); S.qn = 0; S.qi = 0; push(true); });
+  A('resetScores', () => { list().forEach(p => { p.score = 0; p.mark = 0; p.taps = 0; }); S.qn = 0; S.qi = 0; S.gi = 0; toIdle(); });
   A('kick', id => { const p = S.players[id]; if (p) { p.sid && io.to(p.sid).emit('kicked'); delete S.players[id]; push(true); } });
-  A('resetAll', () => { list().forEach(p => p.sid && io.to(p.sid).emit('kicked')); S.players = {}; S.qn = 0; S.qi = 0; stop(); });
+  A('resetAll', () => { list().forEach(p => p.sid && io.to(p.sid).emit('kicked')); S.players = {}; S.qn = 0; S.qi = 0; S.gi = 0; toIdle(); });
 });
 
 srv.listen(process.env.PORT || 3000, () => console.log('열렸어요 → http://localhost:' + (process.env.PORT || 3000)));
