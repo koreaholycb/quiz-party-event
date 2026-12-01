@@ -1,10 +1,14 @@
 const express = require('express'), http = require('http'), crypto = require('crypto'), path = require('path'), { Server } = require('socket.io');
 const { CHO } = require('./questions');
+const { VOTES } = require('./votes');   // 다수결 눈치 게임 문제 목록
 const fs = require('fs');
 // 이미지 게임 폴더: image-game/quiz.js 가 있으면 그 폴더를, 폴더가 한 겹 더 들어가 있으면(image-game/image-game) 안쪽 폴더를 써요
 const IMG_ROOT = [path.join(__dirname, 'image-game'), path.join(__dirname, 'image-game', 'image-game')]
   .find(d => fs.existsSync(path.join(d, 'quiz.js'))) || path.join(__dirname, 'image-game');
-const { IMGS } = require(path.join(IMG_ROOT, 'quiz.js'));   // 이미지 게임 문제 목록
+const { IMGS: IMGS_ALL } = require(path.join(IMG_ROOT, 'quiz.js'));   // 이미지 게임 문제 목록
+const IMG_MAX = 10;   // 본 문제를 위에서부터 몇 개만 낼지 (0이면 quiz.js 전체). 연습 문제는 항상 나와요.
+let _n = 0;
+const IMGS = IMGS_ALL.filter(c => c.practice || !IMG_MAX || ++_n <= IMG_MAX);
 console.log('이미지 게임 폴더:', IMG_ROOT);
 // 사진 파일 찾기: quiz.js 에 q01 처럼 확장자 없이 적어도, q01.jpg / .png / .webp … 중 올린 사진을 알아서 찾아요.
 // 진짜 사진이 있으면 그걸 쓰고, 없으면 리허설용 예시 그림(.svg)을 써요.
@@ -31,54 +35,62 @@ app.use(express.static('public'));
 app.use('/image-game', (req, res, next) => /\.(jpe?g|png|gif|webp|avif|svg)$/i.test(req.path) ? next() : res.sendStatus(404), express.static(IMG_ROOT));
 
 // ── 설정: 필요하면 숫자만 바꾸세요 (모든 게임은 개인전이에요) ──
-// 게임 진행 순서: 'quiz'=초성 퀴즈, 'image'=이미지 게임, 'race'=달리기. 순서를 바꾸거나 빼려면 여기만 고치세요.
-const GAME_ORDER = ['quiz', 'image', 'race'];
-const GAME_NAMES = { quiz: '초성 퀴즈', image: '이미지 게임', race: '달리기' };
-const QSEC = 15;                     // 초성 문제당 제한시간(초)
-const QUIZ_MAX = 0;                  // 0이면 questions.js 전체 출제, 숫자면 위에서부터 그 개수만 (리허설할 때 5 등으로)
+// 게임 진행 순서: 'quiz'=초성 퀴즈, 'image'=이미지 게임, 'vote'=다수결 눈치 게임, 'race'=달리기. 순서를 바꾸거나 빼려면 여기만 고치세요.
+const GAME_ORDER = ['quiz', 'image', 'vote', 'race'];
+const GAME_NAMES = { quiz: '초성 퀴즈', image: '이미지 게임', vote: '다수결 눈치 게임', race: '달리기' };
+const QSEC = 12;                     // 초성 문제당 제한시간(초)
+const QUIZ_MAX = 10;                  // 0이면 questions.js 전체 출제, 숫자면 위에서부터 그 개수만 (리허설할 때 5 등으로)
 const QUIZ_FIRST_ONLY = false;       // 초성 퀴즈도 "최초 정답자 1명만 점수"로 하려면 true
-const QUIZ_BASE = 50;                // 초성: 정답을 맞히면 받는 기본 점수
-const QUIZ_SPEED_MAX = 30;           // 초성: 가장 빨리 맞힌 1등이 받는 추가 점수
+const QUIZ_BASE = 5;                 // 초성: 정답을 맞히면 받는 기본 점수 (1등 20점 → 한 명씩 늦을수록 1점 감소 → 16등부터 5점)
+const QUIZ_SPEED_MAX = 15;           // 초성: 가장 빨리 맞힌 1등이 받는 추가 점수 (기본 5 + 15 = 20점)
 const QUIZ_SPEED_STEP = 1;           // 초성: 한 명 늦을 때마다 줄어드는 추가 점수 (0점까지)
 const IMG_ON_PHONE = false;          // 이미지 퀴즈: false면 관리자(큰) 화면에만 이미지 표시, true면 참가자 폰에도 표시
 const IMG_OFFLINE = false;           // true: 정답을 현장에서 말로 맞히고 관리자가 점수를 직접 줘요 / false: 폰에서 입력
-const IMG_POINTS = 80;               // 이미지 퀴즈: 가장 먼저 맞힌 1명이 받는 점수 (초성 1등 점수 50+30과 같게)
+const IMG_POINTS = 20;               // 이미지 퀴즈: 가장 먼저 맞힌 1명만 받는 점수
+const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선택 시간(초)
+const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
+const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v14';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v15';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
-const TAP_POINT = 1;                 // 달리기: 터치 1번당 점수 (터치 횟수에 비례, 등수 보너스는 없어요)
+const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
 
+const VS = VOTE_MAX ? VOTES.slice(0, VOTE_MAX) : VOTES;
 const QS = QUIZ_MAX ? CHO.slice(0, QUIZ_MAX) : CHO;
 const S = { phase: 'idle', players: {}, qi: 0, qn: 0, q: null, qStart: 0, correct: {}, winner: null, awards: [],
-  ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0 };   // gi: 지금까지 시작한 게임 수
+  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0 };   // gi: 지금까지 시작한 게임 수
 const norm = s => String(s).replace(/\s/g, '').toLowerCase();
 const shown = a => a.filter(x => !x.startsWith('~')).join(' / ');
 const list = () => Object.values(S.players);
 const ranked = () => list().sort((a, b) => b.score - a.score);
 const free = () => ['idle', 'gameEnd', 'finalRank'].includes(S.phase);
 const top5 = () => list().filter(p => p.taps > 0).sort((a, b) => b.taps - a.taps).slice(0, 5);
+const VOTE_PH = ['vote', 'voteWait', 'voteReveal'];
 const IMG_PH = ['img', 'imgWon', 'imgReveal'];
 const imgNo = () => S.iq && S.iq.practice ? S.ik : S.ik - PRACTICE_N;   // 연습 문제는 1·2번, 본 문제는 1~20번으로 세요
 const phaseView = () => ({
-  v: VERSION, phase: S.phase, qn: IMG_PH.includes(S.phase) ? imgNo() : S.qn, sec: QSEC,
+  v: VERSION, phase: S.phase, qn: IMG_PH.includes(S.phase) ? imgNo() : VOTE_PH.includes(S.phase) ? S.vn : S.qn, sec: VOTE_PH.includes(S.phase) ? VOTE_SEC : QSEC,
   q: ['quiz', 'quizWait'].includes(S.phase) ? { hint: S.q.hint, q: S.q.q }
+    : ['vote', 'voteWait'].includes(S.phase) ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
     : ['img', 'imgWon'].includes(S.phase) ? { img: IMG_ON_PHONE ? IMG_DIR + S.iq.img : null, offline: IMG_OFFLINE, k: S.ik, practice: !!S.iq.practice } : null,
-  left: S.phase === 'quiz' ? Math.max(QSEC * 1000 - (Date.now() - S.qStart), 0) : 0,
+  left: S.phase === 'quiz' ? Math.max(QSEC * 1000 - (Date.now() - S.qStart), 0) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (Date.now() - S.qStart), 0) : 0,
 });
 
 let pushedAt = 0;
 function push(force) {
   const now = Date.now(); if (!force && now - pushedAt < 400) return; pushedAt = now;
-  const o = ranked(), inQ = S.phase === 'quiz', hasQ = ['quiz', 'quizWait', 'quizReveal'].includes(S.phase), isImg = IMG_PH.includes(S.phase);
+  const o = ranked(), inQ = S.phase === 'quiz', hasQ = ['quiz', 'quizWait', 'quizReveal'].includes(S.phase), isImg = IMG_PH.includes(S.phase), isVote = VOTE_PH.includes(S.phase);
   const elapsed = S.phase === 'race' ? now - S.raceStart : 0;
   const showTop = S.phase === 'raceEnd' || (S.phase === 'race' && elapsed >= RACE_HIDE * 1000);   // 처음 5초는 서버에서도 보내지 않아요
   io.to('admin').emit('admin', {
-    v: VERSION, phase: S.phase, qn: isImg ? imgNo() : S.qn, qTotal: isImg ? IMGS.length - PRACTICE_N : QS.length, lastQ: isImg ? S.ii >= IMGS.length : S.qi >= QS.length,
-    sec: QSEC, raceSec: RACE_SEC, raceHide: RACE_HIDE,
+    v: VERSION, phase: S.phase, qn: isImg ? imgNo() : isVote ? S.vn : S.qn, qTotal: isImg ? IMGS.length - PRACTICE_N : isVote ? VS.length : QS.length, lastQ: isImg ? S.ii >= IMGS.length : isVote ? S.vi >= VS.length : S.qi >= QS.length,
+    sec: isVote ? VOTE_SEC : QSEC, raceSec: RACE_SEC, raceHide: RACE_HIDE,
     q: hasQ ? { hint: S.q.hint, q: S.q.q, answer: S.phase === 'quizReveal' ? shown(S.q.a) : null }
+      : isVote ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
       : isImg ? { img: IMG_DIR + (S.phase === 'imgReveal' ? S.iq.ansImg : S.iq.img), answer: S.phase === 'imgReveal' ? shown(S.iq.a) : null } : null,
-    left: inQ ? Math.max(QSEC * 1000 - (now - S.qStart), 0) : 0,
+    left: inQ ? Math.max(QSEC * 1000 - (now - S.qStart), 0) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (now - S.qStart), 0) : 0,
+    voted: isVote ? Object.keys(S.votes).length : 0, vres: S.phase === 'voteReveal' ? S.vres : null,   // 선택 결과(집계)는 공개 전에는 보내지 않아요
     raceLeft: S.phase === 'race' ? Math.max(RACE_SEC * 1000 - elapsed, 0) : 0,
     raceElapsed: elapsed,
     correctN: Object.keys(S.correct).length, winner: S.winner, firstOnly: isImg ? true : QUIZ_FIRST_ONLY,
@@ -124,7 +136,7 @@ function next() {   // 다음 문제. 마지막 문제였다면 게임이 끝나
 }
 function endGame() {   // 한 게임이 끝났어요. 게임별 순위는 알려주지 않고, 모든 게임이 끝난 뒤 "최종 순위 발표"에서만 공개해요
   const practiceNext = S.phase === 'imgReveal' && S.iq.practice && S.ii < IMGS.length;   // 연습 문제 직후에는 끝낼 수 없어요 (다음은 본 게임)
-  if (!(S.phase === 'quizReveal' || S.phase === 'raceEnd' || (S.phase === 'imgReveal' && !practiceNext))) return;
+  if (!(S.phase === 'quizReveal' || S.phase === 'voteReveal' || S.phase === 'raceEnd' || (S.phase === 'imgReveal' && !practiceNext))) return;
   S.phase = 'gameEnd';
   if (S.gi >= GAME_ORDER.length) return finalRank();   // 마지막 게임이 끝나면 바로 최종 순위 발표 화면으로 넘어가요
   io.emit('phase', phaseView()); push(true);
@@ -134,6 +146,31 @@ function finalRank() {   // 모든 게임이 끝난 뒤 전체 순위 발표 (3�
   S.phase = 'finalRank'; S.rankStep = 0;
   io.emit('phase', phaseView()); push(true);
 }
+
+// ── 다수결 눈치 게임: A/B 중 "더 적게 고른 쪽"이 소수파로 점수를 받아요. 관리자가 "결과 공개" → "다음 문제" ──
+function startVote() {
+  if (!free() || !VS.length) return;
+  S.vi = 0; S.vn = 0; list().forEach(p => p.mark = p.score);
+  askVote();
+}
+function askVote() {
+  const c = VS[S.vi++];
+  S.vq = { q: c[0], a: c[1], b: c[2] }; S.vn++; S.votes = {}; S.vres = null; S.qStart = Date.now(); S.phase = 'vote';
+  const g = ++S.gen;
+  io.emit('phase', phaseView()); push(true);
+  clearTimeout(S.timer); S.timer = setTimeout(() => { if (g === S.gen) { S.phase = 'voteWait'; io.emit('phase', phaseView()); push(true); } }, VOTE_SEC * 1000);
+}
+function revealVote() {
+  if (S.phase !== 'voteWait') return;
+  const v = Object.values(S.votes), ca = v.filter(x => x === 'A').length, cb = v.filter(x => x === 'B').length;
+  const win = ca < cb ? ['A'] : cb < ca ? ['B'] : (ca ? ['A', 'B'] : []);   // 더 적게 고른 쪽 (동수면 둘 다, 아무도 안 골랐으면 없음)
+  S.vres = { ca, cb, win };
+  list().forEach(p => { if (win.includes(S.votes[p.id])) p.score += VOTE_POINTS; });
+  S.phase = 'voteReveal';
+  list().forEach(p => p.sid && io.to(p.sid).emit('voteResult', { my: S.votes[p.id] || null, ok: win.includes(S.votes[p.id]), tie: win.length === 2, ca, cb }));
+  push(true);
+}
+function nextVote() { if (S.phase !== 'voteReveal') return; if (S.vi >= VS.length) return endGame(); askVote(); }
 
 // ── 이미지 퀴즈: 제한시간 없음. 가장 먼저 맞힌 1명이 나오면 모든 화면이 바뀌고, 관리자가 "정답 공개" → "다음 문제" ──
 function imgNext() {
@@ -179,9 +216,10 @@ function startRace() {
 function endRace() {
   S.phase = 'raceEnd';
   const order = list().filter(p => p.taps > 0).sort((a, b) => b.taps - a.taps);
-  // 개인 점수 = 내 터치 수 × TAP_POINT (터치 횟수에 비례)
-  order.forEach(p => { p.score += Math.round(p.taps * TAP_POINT); });
-  S.raceRes = order.slice(0, 5).map(p => ({ name: p.name, taps: p.taps, pts: Math.round(p.taps * TAP_POINT) }));
+  // 등수별 점수: 터치 수가 같으면 같은 등수(높은 쪽 점수)를 받아요
+  const prize = p => RACE_PRIZES[order.findIndex(q => q.taps === p.taps)] || 0;
+  order.forEach(p => { p.score += prize(p); });
+  S.raceRes = order.slice(0, 5).map(p => ({ name: p.name, taps: p.taps, pts: prize(p) }));
   list().forEach(p => p.sid && io.to(p.sid).emit('raceEnd', {}));
   push(true);
 }
@@ -192,7 +230,7 @@ function stop() { if (!free() && S.gi > 0) S.gi--; toIdle(); }   // 진행 중�
 function startNext() {   // 순서대로 다음 게임 시작. 더 이상 게임이 없으면 최종 순위 발표
   while (S.gi < GAME_ORDER.length) {
     const g = GAME_ORDER[S.gi++];
-    if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'race') startRace();
+    if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'vote') startVote(); else if (g === 'race') startRace();
     if (!free()) return;   // 게임이 시작됐어요 (문제가 하나도 없는 게임은 건너뛰어요)
   }
   finalRank();
@@ -202,6 +240,8 @@ function advance() {
     case 'idle': case 'gameEnd': return startNext();
     case 'quizWait': return revealQ();
     case 'quizReveal': return next();
+    case 'voteWait': return revealVote();
+    case 'voteReveal': return nextVote();
     case 'img': case 'imgWon': case 'imgReveal': return imgNext();
     case 'raceEnd': return endGame();
     case 'finalRank': if (S.rankStep < 4) { S.rankStep++; push(true); } return;   // 3등 → 2등 → 1등 → 전체 순위
@@ -210,7 +250,7 @@ function advance() {
 function manualStart(g) {   // 수동 조작: 원하는 게임을 처음부터 다시 시작하고, 순서는 그 게임 다음부터 이어가요
   if (!free()) return;
   const i = GAME_ORDER.indexOf(g); if (i >= 0) S.gi = i + 1;
-  if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'race') startRace();
+  if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'vote') startVote(); else if (g === 'race') startRace();
 }
 
 const fails = {};
@@ -252,6 +292,11 @@ io.on('connection', s => {
     me.score += g; S.correct[me.id] = g; cb(true);                 // 점수는 관리자 화면에만 보여요
     if (inImg) { S.phase = 'imgWon'; io.emit('phase', phaseView()); push(true); }   // 모든 화면에 "정답자가 나왔어요"
     else push();
+  });
+  s.on('vote', (c, cb) => {   // 시간 안에는 마음이 바뀌면 다시 눌러 바꿀 수 있어요
+    if (!me || typeof cb !== 'function') return;
+    if (S.phase !== 'vote' || Date.now() - S.qStart > VOTE_SEC * 1000 + 300 || (c !== 'A' && c !== 'B')) return cb(false);
+    S.votes[me.id] = c; cb(true); push();
   });
   s.on('tap', n => {
     if (!me || S.phase !== 'race') return;
