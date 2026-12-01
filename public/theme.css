@@ -57,3 +57,8 @@ li{background:rgba(246,236,214,.95);color:var(--ink)}
 li.hit{background:var(--y);outline:2px solid var(--p)}
 .og.now{background:var(--y);border:1px solid var(--gold)}
 @media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
+/* 어두운 무대(빔프로젝터) 화면 글씨는 모두 흰색 */
+.stage,.stage #sProg,.stage #sNote,.stage #sBig,.stage .mut{color:#fff}
+.stage #sWin{color:var(--y);text-shadow:0 2px 14px rgba(0,0,0,.5)}
+.stage #sProg{opacity:.85}
+.stage .pod,.stage .pod *{color:var(--ink)}
