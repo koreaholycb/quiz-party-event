@@ -4,11 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>관리자</title>
-<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#2b3bff;--ink:#12122b;--y:#ffe14d;--p:#ff6fb1;--soft:#eef0ff}
 *{box-sizing:border-box}
-body{margin:0;min-height:100dvh;background:var(--bg);color:#fff;font-family:Jua,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+body{margin:0;min-height:100dvh;background:var(--bg);color:#fff;font-family:'Apple SD Gothic Neo','Malgun Gothic',sans-serif;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
 main{max-width:1000px;margin:0 auto;padding:20px 0 40px}
 h1{font-size:34px;margin:0;font-weight:400}
 h2{font-size:30px;margin:0 0 8px;font-weight:400}
@@ -47,6 +46,20 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--p);outline-offs
 @keyframes sw{from{transform:rotate(-35deg)}to{transform:rotate(35deg)}}
 @keyframes bob{to{transform:translateY(-3px)}}
 @media(prefers-reduced-motion:reduce){.runner.run *{animation:none!important}}
+.pod{flex:1;max-width:280px;background:var(--soft);border:3px solid var(--ink);border-radius:18px;text-align:center;padding:16px 8px}
+.pod .m{font-size:54px;line-height:1.1}
+.pod .n{font-size:clamp(26px,4.5vw,46px);word-break:keep-all;margin:4px 0}
+.pod .s{opacity:.75;min-height:1.4em}
+.pod.p1{background:var(--y);padding-top:40px;padding-bottom:40px}
+.pod.q{opacity:.5}
+.pod.new{animation:pop .6s ease-out}
+@keyframes pop{from{transform:scale(.5);opacity:0}70%{transform:scale(1.08)}to{transform:scale(1);opacity:1}}
+#podium{display:flex;align-items:flex-end;justify-content:center;gap:12px;margin:10px 0 16px}
+@media(prefers-reduced-motion:reduce){.pod.new{animation:none}}
+.og{display:inline-block;padding:2px 12px;border-radius:99px;background:var(--soft);margin:2px 0}
+.og.done{opacity:.45}
+.og.now{background:var(--y);border:2px solid var(--ink)}
+li.hit{background:var(--y);outline:3px solid var(--ink);font-size:28px}
 ol{list-style:none;padding:0;margin:8px 0 0}
 li{display:flex;gap:10px;align-items:center;background:var(--soft);padding:8px 12px;border-radius:12px;margin-bottom:6px}
 li.hi{font-size:24px;padding:12px 16px}
@@ -57,7 +70,8 @@ li.off{opacity:.5}
 .err{color:#ffd0e3;min-height:1.2em}
 .mut{opacity:.6;margin:6px 0 0}
 [hidden]{display:none!important}
-</style></head><body><main>
+</style>
+<link rel="stylesheet" href="/theme.css"></head><body><main>
 
 <section id="login" style="max-width:420px;margin:0 auto">
   <h1>관리자</h1><p>비밀번호를 입력해 주세요</p>
@@ -68,17 +82,22 @@ li.off{opacity:.5}
 <section id="dash" hidden>
   <div class="top"><h1>송년회 관리자</h1><span class="chip" id="ph"></span><span id="cn"></span><small id="ver" style="opacity:.6"></small></div>
 
-  <div class="card row">
-    <button id="st">초성 게임 시작 ▶</button>
-    <button id="rv" class="g">정답 확인 ✔</button>
-    <button id="nq">다음 문제 ▶</button>
-    <span>|</span>
-    <button id="im">이미지 게임 시작 ▶</button>
-    <button id="aw" class="g" hidden>점수 주기 ▾</button>
-    <span>|</span>
-    <button id="rc">달리기 시작 🏃 (15초)</button>
-    <button id="rk" class="g">순위 발표 🏆</button>
-    <button id="sp" class="g">중단</button>
+  <div class="card">
+    <div id="order" style="margin-bottom:10px"></div>
+    <div class="row">
+      <button id="go" style="font-size:26px;padding:16px 28px;flex:1;min-width:260px">진행 ▶</button>
+      <button id="aw" class="g" hidden>점수 주기 ▾</button>
+      <button id="sp" class="g">중단</button>
+      <button id="mn" class="g">수동 조작 ▾</button>
+    </div>
+    <div id="manual" class="row" style="margin-top:10px" hidden>
+      <button id="m1" class="g">초성 퀴즈 처음부터</button>
+      <button id="m2" class="g">이미지 게임 처음부터</button>
+      <button id="m3" class="g">달리기 처음부터</button>
+      <button id="mk" class="g">다음 게임 건너뛰기</button>
+      <button id="mr" class="g">게임 순서 처음부터</button>
+      <button id="rk" class="g">게임 끝내기 ⏹</button>
+    </div>
   </div>
 
   <div class="card stage" id="stage">
@@ -103,9 +122,16 @@ li.off{opacity:.5}
 
   <div class="card" id="rankcard" hidden>
     <h2 id="rkT"></h2>
-    <div id="rkRace"></div>
-    <b>개인 순위 (누적 점수 · 이번 게임 점수)</b>
-    <div class="scroll"><ol id="rkList"></ol></div>
+    <div id="podium"></div>
+    <div id="rkMore" hidden>
+      <div class="row" style="margin:6px 0 10px">
+        <b>등수 찾기</b>
+        <input id="rf" type="number" min="1" placeholder="예: 27" style="width:140px;margin:0" aria-label="등수">
+        <span id="rfOut" style="font-size:26px"></span>
+      </div>
+      <b>전체 순위</b>
+      <div class="scroll" style="max-height:60vh"><ol id="rkList"></ol></div>
+    </div>
   </div>
 
   <div class="card">
@@ -132,9 +158,9 @@ const $ = id => document.getElementById(id), s = io();
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const medal = i => ['🥇', '🥈', '🥉'][i] || i + 1;
 const won = d => d.firstOnly ? (d.winner ? '🥇 최초 정답자: ' + d.winner : '정답자가 없었어요') : `${d.correctN}명이 맞혔어요`;
-const NAMES = { idle: '대기 중', quiz: '초성 퀴즈 진행 중', quizWait: '시간 종료 · 정답 확인 대기', quizReveal: '정답 공개', quizRank: '초성 게임 순위 발표',
-  img: '이미지 퀴즈 진행 중', imgWon: '이미지 퀴즈 · 정답자 나옴', imgReveal: '이미지 퀴즈 정답 공개', imgRank: '이미지 퀴즈 순위 발표',
-  raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', raceRank: '달리기 순위 발표' };
+const NAMES = { idle: '대기 중', quiz: '초성 퀴즈 진행 중', quizWait: '시간 종료 · 정답 확인 대기', quizReveal: '정답 공개',
+  img: '이미지 퀴즈 진행 중', imgWon: '이미지 퀴즈 · 정답자 나옴', imgReveal: '이미지 퀴즈 정답 공개',
+  raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', gameEnd: '게임 종료', finalRank: '최종 순위 발표' };
 const COLORS = ['#ff5d5d', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#06b6d4', '#f97316', '#6366f1', '#eab308'];
 const colorOf = id => COLORS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
 const runner = c => `<svg viewBox="0 0 44 66" aria-hidden="true">
@@ -146,7 +172,7 @@ const runner = c => `<svg viewBox="0 0 44 66" aria-hidden="true">
 <g class="a1"><path d="M22 24 L11 36" stroke="#12122b" stroke-width="5" stroke-linecap="round" fill="none"/></g>
 <circle cx="22" cy="10" r="9" fill="#ffd9b0" stroke="#12122b" stroke-width="2.5"/>
 <circle cx="25.5" cy="9" r="1.5" fill="#12122b"/></svg>`;
-const PAGE_V = 'v8';
+const PAGE_V = 'v13';
 let pw = sessionStorage.getItem('pw') || '', last = null, lastQn = -1, raceEndAt = 0, awardOpen = false;
 const laneEls = {}, LANE = {};
 function clearLanes() { for (const id of Object.keys(laneEls)) { laneEls[id].remove(); delete laneEls[id]; delete LANE[id]; } }
@@ -187,6 +213,47 @@ function drawLanes(d) {
     el.querySelector('.r').style.left = Math.max(88 - Math.min(lead - p.taps, 78), 8) + '%';
   });
 }
+function goState(d) {   // 진행 버튼의 이름과 눌러도 되는지
+  const fin = d.finalGame, last = d.lastQ ? (fin ? '최종 순위 발표 🏆' : '게임 종료 ▶') : null;
+  switch (d.phase) {
+    case 'idle': return [d.nextGame ? `${d.nextGame} 시작 ▶` : '최종 순위 발표 🏆', false];
+    case 'gameEnd': return [d.nextGame ? `다음 게임: ${d.nextGame} ▶` : '최종 순위 발표 🏆', false];
+    case 'quiz': return ['문제 진행 중…', true];
+    case 'quizWait': return ['정답 확인 ✔', false];
+    case 'quizReveal': return [last || '다음 문제 ▶', false];
+    case 'img': case 'imgWon': return ['정답 공개 ✔', false];
+    case 'imgReveal': return [last || (d.practice ? '본 게임 시작 ▶' : '다음 문제 ▶'), false];
+    case 'raceCount': case 'race': return ['달리는 중…', true];
+    case 'raceEnd': return [fin ? '최종 순위 발표 🏆' : '게임 종료 ▶', false];
+    case 'finalRank': return [['3등 발표 ▶', '2등 발표 ▶', '1등 발표 🥇', '전체 순위 보기 ▼', '발표 끝'][Math.min(d.rankStep, 4)], d.rankStep >= 4];
+  }
+  return ['진행 ▶', false];
+}
+function renderOrder(d) {   // 게임 순서: 끝난 게임은 흐리게, 지금 하는 게임은 노란색
+  const inGame = !['idle', 'gameEnd', 'finalRank'].includes(d.phase), done = inGame ? d.gi - 1 : d.gi;
+  $('order').innerHTML = '<b>게임 순서</b> ' + d.order.map((n, i) =>
+    `<span class="og ${i < done ? 'done' : inGame && i === d.gi - 1 ? 'now' : ''}">${i + 1}. ${esc(n)}${i < done ? ' ✔' : ''}</span>`).join(' → ');
+}
+let listKey = '';
+function markFound(scroll) {   // 등수를 입력하면 그 등수의 사람을 크게 보여줘요 (예: 27등)
+  const n = parseInt($('rf').value, 10), p = last && last.board[n - 1];
+  document.querySelectorAll('#rkList li.hit').forEach(el => el.classList.remove('hit'));
+  if (n >= 1 && p) {
+    $('rfOut').textContent = `🎁 ${n}등 · ${p.name} (${p.score}점)`;
+    const el = $('rr' + n); if (el) { el.classList.add('hit'); if (scroll) el.scrollIntoView({ block: 'center' }); }
+  } else $('rfOut').textContent = n ? '해당 등수가 없어요' : '';
+}
+let podKey = '';
+function drawPodium(d) {   // 3등 → 2등 → 1등 순서로 한 명씩 공개해요 (아직 공개 전이면 ❓)
+  const top = d.board.slice(0, 3), key = d.phase + '|' + d.rankStep + '|' + top.map(p => p.name + p.score).join(',');
+  if (key === podKey) return; podKey = key;   // 바뀐 게 없으면 다시 그리지 않아요 (공개 효과가 반복되지 않게)
+  const card = r => {
+    const shown = d.rankStep >= 4 - r, p = top[r - 1];
+    const cls = 'pod p' + r + (shown ? '' : ' q') + (shown && d.rankStep === 4 - r ? ' new' : '');
+    return `<div class="${cls}"><div class="m">${shown ? ['🥇', '🥈', '🥉'][r - 1] : '❓'}</div><div class="n">${shown ? (p ? esc(p.name) : '—') : r + '등'}</div><div class="s">${shown && p ? `${p.score}점` : ''}</div></div>`;
+  };
+  $('podium').innerHTML = card(2) + card(1) + card(3);
+}
 let lastFrame = performance.now();
 function frame(t) {
   const dt = Math.min((t - lastFrame) / 1000, 0.1); lastFrame = t;
@@ -203,25 +270,21 @@ requestAnimationFrame(frame);
 
 s.on('admin', d => {
   last = d;
-  const free = ['idle', 'quizRank', 'raceRank', 'imgRank'].includes(d.phase), isRank = ['quizRank', 'raceRank', 'imgRank'].includes(d.phase);
+  const free = ['idle', 'gameEnd', 'finalRank'].includes(d.phase), isRank = d.phase === 'finalRank';
   const isImg = ['img', 'imgWon', 'imgReveal'].includes(d.phase);
   $('imgWarn').textContent = d.imgTodo && d.imgTodo.length ? `⚠ 이미지 게임: 아직 진짜 사진이 없는 곳 ${d.imgTodo.length}군데 (${d.imgTodo.slice(0, 6).join(', ')}${d.imgTodo.length > 6 ? ' …' : ''})` : '이미지 게임: 모든 문제에 사진이 있어요 ✅';
   $('ph').textContent = NAMES[d.phase] || d.phase; $('ver').textContent = `화면 ${PAGE_V} · 서버 ${d.v || '?'}`;
   $('cn').textContent = `접속 ${d.online}명 / 등록 ${d.total}명`;
-  $('st').disabled = !free; $('rc').disabled = !free; $('sp').disabled = free;
-  $('rv').disabled = d.phase !== 'quizWait';
-  $('nq').disabled = d.phase !== 'quizReveal';
-  $('nq').textContent = d.lastQ ? '순위 발표 🏆' : '다음 문제 ▶';
-  $('im').disabled = !(free || isImg);   // 하나의 버튼이 시작 → 정답 공개 → 다음 문제 순서로 바뀌어요
-  $('im').textContent = d.phase === 'img' || d.phase === 'imgWon' ? '정답 공개 ✔' : d.phase === 'imgReveal' ? (d.lastQ ? '순위 발표 🏆' : d.practice ? '본 게임 시작 ▶' : '다음 문제 ▶') : '이미지 게임 시작 ▶';
+  $('sp').disabled = free;
+  const gs = goState(d); $('go').textContent = gs[0]; $('go').disabled = gs[1];
   $('rk').disabled = !(d.phase === 'raceEnd' || (d.phase === 'quizReveal' && !d.lastQ) || (d.phase === 'imgReveal' && !d.lastQ && !d.practice));
-
+  renderOrder(d);
   $('stage').hidden = isRank; $('rankcard').hidden = !isRank;
   $('qt').hidden = d.phase !== 'quiz';
   $('sImg').hidden = !isImg;
   const showAw = isImg && d.offline; $('aw').hidden = !showAw; $('awardcard').hidden = !(showAw && awardOpen); if (showAw && awardOpen) renderAward();
   $('sProg').textContent = d.q ? (d.practice ? `연습 문제 ${d.qn} (점수 없음)` : `${d.qn}/${d.qTotal}번째 문제`) : ''; $('sHint').textContent = d.q && d.q.hint ? '🏷️ ' + d.q.hint : ''; $('sWin').textContent = '';
-  if (d.phase === 'idle') { $('sBig').textContent = '준비 완료'; $('sNote').textContent = `참가자를 기다리는 중 · ${d.online}명 접속`; }
+  if (d.phase === 'idle') { $('sBig').textContent = '준비 완료'; $('sNote').textContent = `참가자를 기다리는 중 · ${d.online}명 접속${d.nextGame ? ' · 첫 게임: ' + d.nextGame : ''}`; }
   if (d.phase === 'quiz') { $('sBig').textContent = d.q.q; $('sNote').textContent = '정답을 입력해 주세요!'; }
   if (d.phase === 'quizWait') { $('sBig').textContent = d.q.q; $('sNote').textContent = '시간 종료! 곧 정답을 공개해요'; }
   if (d.phase === 'quizReveal') { $('sBig').textContent = d.q.answer; $('sWin').textContent = d.winner ? '🥇 가장 빨리 맞힌 사람: ' + d.winner : '아무도 맞히지 못했어요'; $('sNote').textContent = d.correctN ? `${d.correctN}명이 맞혔어요` : ''; }
@@ -246,16 +309,22 @@ s.on('admin', d => {
     raceEndAt = Date.now() + d.raceLeft;
     $('sNote').textContent = d.raceElapsed < d.raceHide * 1000 ? '누가 앞서 갈까요? 👀 잠시 뒤 1~5등이 공개돼요' : '1~5등만 보여요!';
   }
-  if (d.phase === 'raceEnd') { $('sBig').textContent = d.raceRes.length ? `🏁 ${d.raceRes[0].name} 우승!` : '달리기 끝!'; $('sNote').textContent = '"순위 발표"를 눌러 주세요'; }
+  if (d.phase === 'raceEnd') { $('sBig').textContent = '달리기 끝!'; $('sNote').textContent = '"게임 끝내기"를 눌러 주세요'; }
+  if (d.phase === 'gameEnd') { $('sBig').textContent = '게임 종료!'; $('sNote').textContent = d.nextGame ? `다음 게임: ${d.nextGame} · "진행"을 눌러 주세요` : '모든 게임이 끝났어요! "진행"을 누르면 최종 순위가 나와요'; }
   if (['race', 'raceEnd'].includes(d.phase)) drawLanes(d);
   else if (Object.keys(laneEls).length && d.phase !== 'raceCount') clearLanes();
 
-  if (isRank) {   // 게임이 끝났을 때만 개인 순위를 보여줘요
-    $('rkT').textContent = d.phase === 'quizRank' ? '🏆 초성 게임 순위' : d.phase === 'imgRank' ? '🏆 이미지 퀴즈 순위' : '🏆 달리기 순위';
-    $('rkRace').innerHTML = d.phase === 'raceRank' && d.raceRes.length
-      ? '<b>달리기 TOP 5</b><ol>' + d.raceRes.map((t, i) => `<li><b>${medal(i)}</b> ${esc(t.name)}<span class="r2">터치 ${t.taps}회 · +${t.pts}점</span></li>`).join('') + '</ol><p></p>' : '';
-    $('rkList').innerHTML = d.board.map((p, i) =>
-      `<li class="${i < 10 ? 'hi' : ''}"><b>${medal(i)}</b> ${esc(p.name)}<span class="r2">${p.score}점 <small>(+${p.gain})</small></span></li>`).join('');
+  if (isRank) {   // 모든 게임이 끝나면 최종 순위 발표 화면이 나와요: 3등 → 2등 → 1등 시상대 → 전체 순위
+    $('rkT').textContent = '🏆 최종 순위';
+    $('rkMore').hidden = d.rankStep < 4;
+    const key = d.board.map(p => p.id + ':' + p.score + ':' + p.name).join('|');
+    if (key !== listKey) {   // 바뀐 게 없으면 다시 그리지 않아요 (스크롤 위치와 찾은 등수 표시 유지)
+      listKey = key;
+      $('rkList').innerHTML = d.board.map((p, i) =>
+        `<li id="rr${i + 1}" class="${i < 3 ? 'hi' : ''}"><b>${i < 3 ? medal(i) : i + 1}</b> ${esc(p.name)}<span class="r2">${p.score}점</span></li>`).join('') || '<p class="mut">참가자가 없어요</p>';
+      markFound(false);
+    }
+    drawPodium(d);
   }
   if (!$('live').hidden) $('bd').innerHTML = d.board.length ? d.board.map((p, i) =>
     `<li class="${p.on ? '' : 'off'}"><b>${i + 1}</b> ${esc(p.name)}<span class="r2">${p.score}점<button data-id="${esc(p.id)}" data-n="${esc(p.name)}">삭제</button></span></li>`).join('')
@@ -263,12 +332,15 @@ s.on('admin', d => {
 });
 setInterval(() => { if (last && last.phase === 'race') $('sBig').textContent = '🏃 ' + Math.max(0, Math.ceil((raceEndAt - Date.now()) / 1000)) + '초'; }, 200);
 
-$('st').onclick = () => s.emit('startQuiz');
-$('im').onclick = () => s.emit('imgNext');
-$('rv').onclick = () => s.emit('reveal');
-$('nq').onclick = () => s.emit('next');
+$('go').onclick = () => s.emit('advance');   // 진행: 정해진 순서대로 알아서 다음 단계로 넘어가요
+$('mn').onclick = () => { $('manual').hidden = !$('manual').hidden; $('mn').textContent = $('manual').hidden ? '수동 조작 ▾' : '수동 조작 ▴'; };
+$('m1').onclick = () => { if (confirm('초성 퀴즈를 처음부터 시작할까요?')) s.emit('manual', 'quiz'); };
+$('m2').onclick = () => { if (confirm('이미지 게임을 처음부터 시작할까요?')) s.emit('manual', 'image'); };
+$('m3').onclick = () => { if (confirm('달리기를 시작할까요?')) s.emit('manual', 'race'); };
+$('mk').onclick = () => s.emit('skip');
+$('mr').onclick = () => { if (confirm('게임 순서를 처음(첫 게임)부터 다시 시작할까요?')) s.emit('restartOrder'); };
 $('rk').onclick = () => s.emit('rank');
-$('rc').onclick = () => s.emit('race');
+$('rf').oninput = () => markFound(true);
 $('sp').onclick = () => { if (confirm('진행 중인 게임을 중단할까요?')) s.emit('stop'); };
 function renderAward() {   // 이름을 검색해서 점수를 주고, 잘못 줬으면 취소할 수 있어요 (이미지 게임 현장 정답 방식)
   if (!last) return;

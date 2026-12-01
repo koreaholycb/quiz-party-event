@@ -1,0 +1,59 @@
+/* 폰트: 이사만루 (public/fonts) */
+@font-face{font-family:'Esamanru';src:url('/fonts/esamanru-Light.ttf') format('truetype');font-weight:300;font-display:swap}
+@font-face{font-family:'Esamanru';src:url('/fonts/esamanru-Medium.ttf') format('truetype');font-weight:400 500;font-display:swap}
+@font-face{font-family:'Esamanru';src:url('/fonts/esamanru-Bold.ttf') format('truetype');font-weight:600 900;font-display:swap}
+/* 연말 테마: 인라인 스타일 뒤에 로드되어 덮어씁니다. 색은 :root 변수만 바꿔도 전체가 바뀌어요. */
+:root{--bg:#0b1f3a;--bg2:#14365c;--ink:#1c1b2e;--y:#f3c969;--p:#c8323c;--soft:#f6ecd6;--cream:#fffaf0;--gold:#d9a93f;--pine:#1f6b55}
+body{
+  font-weight:500;font-family:'Esamanru','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  background:radial-gradient(1200px 700px at 50% -10%,var(--bg2),var(--bg) 70%) fixed;
+  letter-spacing:-.01em;position:relative;
+}
+/* 위쪽 전구 장식 */
+body::before{content:'';position:fixed;left:0;right:0;top:0;height:10px;z-index:50;pointer-events:none;
+  background:radial-gradient(circle at 10px 5px,#ff5a5f 0 4px,transparent 5px) 0 0/60px 10px,
+             radial-gradient(circle at 30px 5px,#f3c969 0 4px,transparent 5px) 0 0/60px 10px,
+             radial-gradient(circle at 50px 5px,#5ad1a0 0 4px,transparent 5px) 0 0/60px 10px;
+  filter:drop-shadow(0 0 4px rgba(255,220,150,.8));animation:tw 2.4s ease-in-out infinite alternate}
+@keyframes tw{from{opacity:.65}to{opacity:1}}
+/* 눈 내리는 효과 */
+body::after{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55;
+  background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(3px 3px at 90px 120px,#fff,transparent),
+   radial-gradient(2px 2px at 160px 60px,#fff,transparent),radial-gradient(2.5px 2.5px at 230px 180px,#fff,transparent),radial-gradient(1.5px 1.5px at 60px 200px,#fff,transparent);
+  background-size:260px 240px;animation:snow 14s linear infinite}
+@keyframes snow{to{background-position:-40px 240px}}
+main{position:relative;z-index:1}
+h1,h2,.q,#sBig,#hint,#sHint,.big,#sWin,.pod .n{font-family:'Esamanru','Apple SD Gothic Neo','Malgun Gothic',sans-serif;font-weight:700}
+h1{color:var(--y);text-shadow:0 2px 14px rgba(243,201,105,.35)}
+h1::after{content:' ✦';font-size:.5em;vertical-align:.4em}
+.card{background:var(--cream);border:1px solid var(--gold);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35),inset 0 0 0 4px var(--cream),inset 0 0 0 5px rgba(217,169,63,.45)}
+input,button{border:1.5px solid rgba(28,27,46,.55);border-radius:12px;font-weight:600}
+input{background:#fff}
+button{background:linear-gradient(180deg,#f8dc8f,#e7b94f);box-shadow:0 3px 0 #9c7421,0 6px 12px rgba(0,0,0,.25);transition:transform .08s}
+button:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #9c7421}
+button.g{background:#fff;box-shadow:0 2px 0 rgba(0,0,0,.2)}
+input:focus-visible,button:focus-visible{outline:3px solid #7fd6b5}
+.chip{background:var(--y);border:1px solid var(--gold);font-weight:700}
+.err{color:#b3202a}
+.track{background:rgba(255,255,255,.9);border:1.5px solid var(--gold)}
+#bar,#mf{background:linear-gradient(90deg,#c8323c,#f0646b)}
+#hint{background:var(--pine);color:#fff;border:1.5px solid var(--y);font-size:30px}
+#sHint{color:var(--y)}
+.q,#sBig{color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.4)}
+.card .q{color:var(--ink);text-shadow:none}
+.mt{background:rgba(255,255,255,.92);border:1.5px solid var(--gold)}
+.mt::after{content:'🎄'}
+#tap{background:radial-gradient(circle at 50% 30%,#e24a54,#a41f2b);color:#fff;border:2px solid #f3c969;box-shadow:0 8px 0 #6d1119,0 14px 24px rgba(0,0,0,.4);font-weight:800}
+#tap:active:not(:disabled){transform:translateY(8px);box-shadow:0 0 0 #6d1119}
+/* 관리자 */
+.stage{background:rgba(255,255,255,.05);border:1px solid rgba(243,201,105,.35);border-radius:20px;padding:14px}
+#sImg{border:2px solid var(--y);border-radius:14px;box-shadow:0 12px 36px rgba(0,0,0,.5)}
+.lane .t{background-color:#e9f1f5;border:1.5px solid var(--gold);
+  background-image:linear-gradient(90deg,transparent 0 68px,#cfdde6 68px 76px),linear-gradient(transparent calc(100% - 10px),#fff calc(100% - 10px))}
+.lane b{color:#fff}
+.pod{background:var(--soft);border:1.5px solid var(--gold);box-shadow:0 10px 24px rgba(0,0,0,.4);color:var(--ink)}
+.pod.p1{background:linear-gradient(180deg,#fbe7a6,#e9bb4d);box-shadow:0 0 40px rgba(243,201,105,.6),0 10px 24px rgba(0,0,0,.4)}
+li{background:rgba(246,236,214,.95);color:var(--ink)}
+li.hit{background:var(--y);outline:2px solid var(--p)}
+.og.now{background:var(--y);border:1px solid var(--gold)}
+@media(prefers-reduced-motion:reduce){body::before,body::after{animation:none}}
