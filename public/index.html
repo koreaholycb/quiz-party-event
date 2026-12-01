@@ -70,6 +70,15 @@ button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
   <form id="iqf"><input id="ians" autocomplete="off" placeholder="정답 입력"><button type="submit">제출</button></form>
 </section>
 
+<section id="vote" hidden>
+  <p class="big" id="vtop"></p>
+  <div class="track"><div id="vbar"></div></div>
+  <div class="card"><div class="q" id="vq"></div><p class="sub" style="color:var(--ink);text-align:center;margin:0">사람들이 <b>더 적게</b> 고른 쪽이 정답!</p></div>
+  <button id="vA" class="vb" type="button"></button>
+  <button id="vB" class="vb" type="button"></button>
+  <div id="vmsg" style="min-height:1.5em;text-align:center;font-size:20px;margin:6px 0 10px"></div>
+</section>
+
 <section id="won" hidden>
   <p class="big" style="text-align:center">🎉 정답자가 나왔어요!</p>
   <div class="card"><p style="margin:0;font-size:22px;line-height:1.6">관리자가 정답을 공개할 때까지 기다려요.</p></div>
@@ -93,7 +102,7 @@ const $ = id => document.getElementById(id), s = io(), L = localStorage;
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let id = L.qp_id || (L.qp_id = Math.random().toString(36).slice(2) + Date.now().toString(36));
 let joined = false, phase = 'idle', curQ = -1, done = false, cnt = 0, pend = 0, goal = 80;
-const show = x => ['join', 'wait', 'quiz', 'res', 'race', 'imgq', 'won'].forEach(k => $(k).hidden = k !== x);
+const show = x => ['join', 'wait', 'quiz', 'res', 'race', 'imgq', 'won', 'vote'].forEach(k => $(k).hidden = k !== x);
 $('nm').value = L.qp_name || '';
 
 function join() {
@@ -128,7 +137,7 @@ function startQ(d) {
   if (!done) $('ans').focus();
 }
 s.on('phase', d => {
-  phase = d.phase; $('ver').textContent = `화면 v13 · 서버 ${d.v || '?'}`;
+  phase = d.phase; $('ver').textContent = `화면 v15 · 서버 ${d.v || '?'}`;
   if (!joined) return show('join');
   if (d.phase === 'quiz') startQ(d);
   else if (d.phase === 'raceCount') { show('race'); $('rc').textContent = '준비!'; $('tap').disabled = true; $('tap').textContent = '…'; }
@@ -138,12 +147,33 @@ s.on('phase', d => {
     $('bar').style.transition = 'none'; $('bar').style.width = '0'; $('ans').disabled = true;
     $('msg').textContent = done ? '정답을 맞혔어요! 정답 발표를 기다려요…' : '시간 끝! 정답 발표를 기다려요…';
   }
+  else if (d.phase === 'vote' || d.phase === 'voteWait') startVote(d);
   else if (d.phase === 'img') startImg(d);
   else if (d.phase === 'imgWon') show('won');   // 정답자 본인에게도 알리지 않고 모두 같은 화면을 봐요
   else if (['idle', 'gameEnd', 'finalRank'].includes(d.phase)) { show('wait'); $('wm').textContent = d.phase === 'idle' ? '관리자가 시작하면 문제가 나와요.' : d.phase === 'gameEnd' ? '게임 끝! 다음 게임을 기다려요 🙌' : '최종 순위는 큰 화면에서 확인해요 🏆'; }
   else if ($('res').hidden) show('wait');
 });
 s.on('kicked', () => { L.qp_id = id = Math.random().toString(36).slice(2) + Date.now().toString(36); delete L.qp_name; joined = false; $('nm').value = ''; $('err').textContent = '관리자가 참가 정보를 지웠어요. 다시 입장해 주세요.'; show('join'); });
+
+let vN = -1, myPick = null;
+function paintVote() { ['A', 'B'].forEach(k => $('v' + k).classList.toggle('sel', myPick === k)); }
+function startVote(d) {
+  show('vote');
+  if (vN !== d.qn) { vN = d.qn; myPick = null; }
+  $('vtop').textContent = `${d.qn}번째 문제`; $('vq').textContent = d.q.q;
+  $('vA').textContent = 'A. ' + d.q.a; $('vB').textContent = 'B. ' + d.q.b; paintVote();
+  const wait = d.phase === 'voteWait', b = $('vbar');
+  $('vA').disabled = $('vB').disabled = wait;
+  $('vmsg').textContent = wait ? (myPick ? `${myPick}를 골랐어요. 결과를 기다려요…` : '시간 끝! 결과를 기다려요…') : (myPick ? `${myPick} 선택! 바꾸려면 다시 눌러요` : '');
+  b.style.transition = 'none'; b.style.width = wait ? '0' : (d.left / (d.sec * 1000) * 100) + '%';
+  if (!wait) requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = `width ${d.left}ms linear`; b.style.width = '0'; }));
+}
+['A', 'B'].forEach(k => $('v' + k).onclick = () => s.emit('vote', k, r => { if (r) { myPick = k; paintVote(); $('vmsg').textContent = `${k} 선택! 바꾸려면 다시 눌러요`; } else $('vmsg').textContent = '지금은 선택할 수 없어요'; }));
+s.on('voteResult', x => {
+  show('res');
+  $('rt').textContent = !x.my ? '선택하지 않았어요' : x.ok ? (x.tie ? '동점! 둘 다 정답 🎉' : '소수파 성공! 🎉') : '다수파… 아쉬워요!';
+  $('rb').innerHTML = `A <b>${x.ca}명</b> · B <b>${x.cb}명</b>` + (x.my ? `<br>내 선택: <b>${x.my}</b>` : '');
+});
 
 let imgN = -1, idone = false;
 function startImg(d) {
