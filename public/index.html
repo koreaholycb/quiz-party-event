@@ -150,7 +150,8 @@ function startQ(d) {
   if (!done) $('ans').focus();
 }
 s.on('phase', d => {
-  phase = d.phase; showPoster(); $('ver').textContent = `화면 v15 · 서버 ${d.v || '?'}`;
+  phase = d.phase; showPoster();
+  if (d.locked) { $('rn').hidden = true; $('rnf').hidden = true; } else $('rn').hidden = false;   // 게임이 한 번 시작되면 이름 바꾸기를 숨겨요 $('ver').textContent = `화면 v15 · 서버 ${d.v || '?'}`;
   if (!joined) return show('join');
   if (d.phase === 'quiz') startQ(d);
   else if (d.phase === 'raceCount') { show('race'); $('rc').textContent = '준비!'; $('tap').disabled = true; $('tap').textContent = '…'; }
