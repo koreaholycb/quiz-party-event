@@ -81,3 +81,96 @@ li.hit{background:var(--y);outline:2px solid var(--p)}
 .vcol.win{box-shadow:0 0 44px rgba(243,201,105,.75);border-color:var(--y);background:rgba(243,201,105,.18)}
 .vcol.lose{opacity:.55}
 @media(prefers-reduced-motion:reduce){.vfill{transition:none}}
+
+/* ════════════════════════════════════════════════
+   연말 시상식 밤: 남색 + 금색, 스포트라이트와 무대 조명
+   이 아래 블록을 통째로 지우면 이전 모습으로 돌아가요.
+   ════════════════════════════════════════════════ */
+:root{--gold-hi:#fff1c4;--gold-mid:#f3c969;--gold-lo:#b8862b;--navy-deep:#071428}
+/* 위쪽 전구: 시상식 무대 간판처럼 금색·흰색 전구가 번갈아 반짝여요 */
+body::before{height:12px;
+  background:radial-gradient(circle at 10px 6px,#fff6d8 0 3.5px,transparent 4.5px) 0 0/40px 12px,
+             radial-gradient(circle at 30px 6px,#f3c969 0 3.5px,transparent 4.5px) 0 0/40px 12px;
+  filter:drop-shadow(0 0 5px rgba(255,214,120,.9))}
+/* 양쪽 위에서 내려오는 스포트라이트 */
+html::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    conic-gradient(from 152deg at 8% -6%,transparent 0deg,rgba(255,232,170,.13) 9deg,rgba(255,232,170,.04) 18deg,transparent 22deg),
+    conic-gradient(from 186deg at 92% -6%,transparent 0deg,rgba(255,232,170,.04) 4deg,rgba(255,232,170,.13) 13deg,transparent 22deg);
+  animation:sway 9s ease-in-out infinite alternate;transform-origin:50% 0}
+@keyframes sway{from{transform:skewX(-2deg)}to{transform:skewX(2deg)}}
+/* 아래쪽 무대 바닥: 금빛 조명이 퍼지고, 그 위로 금가루가 반짝여요 */
+html::after{content:'';position:fixed;left:0;right:0;bottom:0;height:34vh;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(2px 2px at 12% 70%,#ffe7a3,transparent),radial-gradient(1.5px 1.5px at 28% 45%,#fff,transparent),
+    radial-gradient(2px 2px at 47% 80%,#ffe7a3,transparent),radial-gradient(1.5px 1.5px at 63% 52%,#fff,transparent),
+    radial-gradient(2px 2px at 81% 74%,#ffe7a3,transparent),radial-gradient(1.5px 1.5px at 92% 40%,#fff,transparent),
+    linear-gradient(90deg,transparent,rgba(243,201,105,.55) 20%,rgba(255,241,196,.9) 50%,rgba(243,201,105,.55) 80%,transparent) 0 62%/100% 2px no-repeat,
+    radial-gradient(70% 60% at 50% 100%,rgba(243,201,105,.30),rgba(243,201,105,.08) 55%,transparent 75%);
+  animation:glint 3.2s ease-in-out infinite alternate}
+@keyframes glint{from{opacity:.75}to{opacity:1}}
+body{background:radial-gradient(900px 600px at 50% -15%,#1d4a7a,transparent 70%),radial-gradient(1200px 800px at 50% 0,var(--bg2),var(--navy-deep) 75%) fixed}
+/* 제목: 반짝이는 금박 글씨 */
+h1{background:linear-gradient(100deg,#eab64e 0%,#ffe08a 25%,#fff8e1 45%,#ffe08a 60%,#eab64e 100%) 0 0/250% 100%;
+  -webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;
+  filter:drop-shadow(0 2px 10px rgba(243,201,105,.35));animation:foil 5s linear infinite}
+h1::after{-webkit-text-fill-color:var(--gold-mid)}
+@keyframes foil{to{background-position:-250% 0}}
+.sub{color:#f6ecd6}
+/* 카드: 크림색 위에 금테 두 줄 */
+.card{border:1.5px solid var(--gold-mid);
+  box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 0 1px rgba(255,241,196,.25),inset 0 0 0 5px var(--cream),inset 0 0 0 6.5px rgba(217,169,63,.55)}
+/* 금색 버튼: 금속 느낌 + 가끔 빛이 지나가요 */
+button{background:linear-gradient(180deg,#fff0bf 0%,#f3c969 45%,#d9a43a 100%);border-color:#8a6420;position:relative;overflow:hidden}
+button::after{content:'';position:absolute;top:0;bottom:0;left:-60%;width:40%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:skewX(-20deg);animation:shine 4.5s ease-in-out infinite}
+@keyframes shine{0%,70%{left:-60%}100%{left:130%}}
+button.g::after,button:disabled::after,.vb::after,#tap::after,li button::after{display:none}
+button.g{background:linear-gradient(180deg,#fff,#f4ecda)}
+/* 초성 힌트: 시상식 리본 */
+#hint{background:linear-gradient(180deg,#24785f,#165443);border:2px solid var(--gold-mid);box-shadow:0 4px 0 #0d3328,0 0 18px rgba(243,201,105,.35)}
+.chip{background:linear-gradient(180deg,#fff0bf,#f3c969);border-color:var(--gold-lo)}
+/* 휴대폰: 대기 화면 카드에 트로피 장식 */
+#wait .card{text-align:center;padding-top:22px}
+#wait .card::before{content:'🏆';display:block;font-size:44px;line-height:1;margin-bottom:8px;filter:drop-shadow(0 4px 10px rgba(217,169,63,.6))}
+#res .card,#won .card{text-align:center}
+#res .card b{color:var(--p);font-size:1.15em}
+/* 큰 화면(관리자 무대): 위에서 비추는 조명 + 금테 */
+.stage{position:relative;overflow:hidden;
+  background:radial-gradient(60% 75% at 50% -10%,rgba(255,232,170,.20),transparent 70%),linear-gradient(180deg,#0f2a4b,#081830);
+  border:2px solid var(--gold-mid);box-shadow:0 0 0 1px rgba(255,241,196,.25),inset 0 0 0 6px rgba(7,20,40,.6),inset 0 0 0 7px rgba(243,201,105,.45),0 18px 44px rgba(0,0,0,.5)}
+.stage>*{position:relative;z-index:1}
+.stage #sProg{color:var(--gold-hi);letter-spacing:.08em}
+.stage #sWin{animation:glow 1.6s ease-in-out infinite alternate}
+@keyframes glow{from{text-shadow:0 0 10px rgba(243,201,105,.35)}to{text-shadow:0 0 26px rgba(243,201,105,.9),0 0 4px #fff}}
+#sImg{border:3px solid var(--gold-mid);box-shadow:0 0 0 6px rgba(7,20,40,.7),0 0 0 7.5px rgba(243,201,105,.6),0 18px 44px rgba(0,0,0,.6)}
+/* 최종 순위: 어두운 무대 + 금·은·동 단상 + 꽃가루 */
+#rankcard{position:relative;overflow:hidden;color:#fff;
+  background:radial-gradient(55% 70% at 50% -5%,rgba(255,232,170,.28),transparent 70%),linear-gradient(180deg,#10294a,#081830)}
+#rankcard>*{position:relative;z-index:1}
+#rankcard h2{color:var(--gold-mid);text-align:center;font-size:40px;text-shadow:0 0 18px rgba(243,201,105,.5)}
+#rankcard::before{content:'';position:absolute;inset:-40% 0 0 0;z-index:0;pointer-events:none;opacity:.9;
+  background-image:
+    linear-gradient(35deg,#f3c969 0 0) ,linear-gradient(0deg,transparent,transparent);
+  background:
+    linear-gradient(#f3c969,#f3c969) 6% 4%/7px 12px no-repeat,linear-gradient(#fff1c4,#fff1c4) 18% 22%/6px 10px no-repeat,
+    linear-gradient(#e24a54,#e24a54) 31% 9%/7px 11px no-repeat,linear-gradient(#f3c969,#f3c969) 44% 30%/6px 12px no-repeat,
+    linear-gradient(#5ad1a0,#5ad1a0) 57% 6%/7px 10px no-repeat,linear-gradient(#fff1c4,#fff1c4) 69% 26%/6px 11px no-repeat,
+    linear-gradient(#f3c969,#f3c969) 82% 12%/7px 12px no-repeat,linear-gradient(#e24a54,#e24a54) 94% 33%/6px 10px no-repeat,
+    linear-gradient(#f3c969,#f3c969) 12% 48%/6px 11px no-repeat,linear-gradient(#5ad1a0,#5ad1a0) 38% 55%/7px 10px no-repeat,
+    linear-gradient(#fff1c4,#fff1c4) 63% 50%/6px 12px no-repeat,linear-gradient(#f3c969,#f3c969) 88% 58%/7px 11px no-repeat;
+  animation:confetti 7s linear infinite}
+@keyframes confetti{from{transform:translateY(-10%)}to{transform:translateY(40%)}}
+#rankcard label,#rankcard b{color:var(--gold-hi)}
+#rfOut{color:var(--gold-mid)}
+.pod{border:2px solid rgba(255,255,255,.6)}
+.pod.p1{background:linear-gradient(160deg,#fff4cc 0%,#f3c969 40%,#c9922f 100%);border-color:#fff1c4;
+  box-shadow:0 0 60px rgba(243,201,105,.75),0 0 0 4px rgba(243,201,105,.35),0 14px 30px rgba(0,0,0,.5)}
+.pod.p2{background:linear-gradient(160deg,#ffffff 0%,#dfe5ee 45%,#a9b4c4 100%);box-shadow:0 0 30px rgba(220,230,245,.45),0 12px 26px rgba(0,0,0,.45)}
+.pod.p3{background:linear-gradient(160deg,#ffe2c4 0%,#e0a36b 45%,#a8693a 100%);box-shadow:0 0 30px rgba(224,163,107,.45),0 12px 26px rgba(0,0,0,.45)}
+.pod.q{background:rgba(255,255,255,.12);border-style:dashed}
+.pod.q,.pod.q *{color:#fff!important}
+#rankcard li{background:rgba(255,250,240,.95)}
+/* 다수결 결과: 이긴 쪽에 금빛 조명 */
+.vcol.win{box-shadow:0 0 0 2px var(--gold-hi),0 0 60px rgba(243,201,105,.8)}
+@media(prefers-reduced-motion:reduce){html::before,html::after,h1,button::after,.stage #sWin,#rankcard::before{animation:none}}
