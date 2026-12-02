@@ -61,7 +61,8 @@ function drawLanes(d) {
     }
     el.style.order = i;
     el.querySelector('b').textContent = `${medal(i)} ${p.name}`;
-    el.querySelector('.r').style.left = Math.max(88 - Math.min(lead - p.taps, 78), 8) + '%';
+    // 위치는 1등 대비 비율로 좁은 구간(64%~88%) 안에서만 움직여요. 순위 차이가 커도 끝까지 엇비슷하게 달리는 것처럼 보여요.
+    el.querySelector('.r').style.left = (64 + 24 * (lead ? Math.min(p.taps / lead, 1) : 1)) + '%';
   });
 }
 let podKey = '';
@@ -158,7 +159,7 @@ function render(d) {
   }
   if (d.phase === 'raceEnd') { $('sBig').textContent = '달리기 끝!'; $('sNote').textContent = ''; }
   if (d.phase === 'gameEnd') { $('sBig').textContent = '잠시 쉬어 가요 ☕'; $('sNote').textContent = d.nextGame ? `다음 게임: ${d.nextGame}` : '모든 게임이 끝났어요! 곧 최종 순위를 발표해요'; }
-  if (['race', 'raceEnd'].includes(d.phase)) drawLanes(d);
+  if (d.phase === 'race') drawLanes(d);   // 달리기가 끝나면 이름과 순위는 숨기고 "달리기 끝!"만 보여요
   else if (Object.keys(laneEls).length && d.phase !== 'raceCount') clearLanes();
   if (isRank) {   // 3등 → 2등 → 1등 시상대 → 전체 순위
     $('rkT').textContent = '🏆 최종 순위';

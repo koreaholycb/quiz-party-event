@@ -51,7 +51,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v17';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v18';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -82,7 +82,7 @@ function push(force) {
   const now = Date.now(); if (!force && now - pushedAt < 400) return; pushedAt = now;
   const o = ranked(), inQ = S.phase === 'quiz', hasQ = ['quiz', 'quizWait', 'quizReveal'].includes(S.phase), isImg = IMG_PH.includes(S.phase), isVote = VOTE_PH.includes(S.phase);
   const elapsed = S.phase === 'race' ? now - S.raceStart : 0;
-  const showTop = S.phase === 'raceEnd' || (S.phase === 'race' && elapsed >= RACE_HIDE * 1000);   // 처음 5초는 서버에서도 보내지 않아요
+  const showTop = S.phase === 'race' && elapsed >= RACE_HIDE * 1000;   // 처음 5초와 끝난 뒤에는 서버에서도 보내지 않아요
   const d = {
     v: VERSION, phase: S.phase, qn: isImg ? imgNo() : isVote ? S.vn : S.qn, qTotal: isImg ? IMGS.length - PRACTICE_N : isVote ? VS.length : QS.length, lastQ: isImg ? S.ii >= IMGS.length : isVote ? S.vi >= VS.length : S.qi >= QS.length,
     sec: isVote ? VOTE_SEC : QSEC, raceSec: RACE_SEC, raceHide: RACE_HIDE,
@@ -105,7 +105,7 @@ function push(force) {
   };
   io.to('admin').emit('admin', d);
   // 빔프로젝터 화면에는 참가자 고유번호(id) 대신 가린 값을 보내요 (id를 알면 그 사람인 척 접속할 수 있어서)
-  io.to('screen').emit('admin', { ...d, awards: [], board: d.board.map(p => ({ ...p, id: mask(p.id) })), raceTop: d.raceTop.map(p => ({ ...p, id: mask(p.id) })) });
+  io.to('screen').emit('admin', { ...d, awards: [], raceRes: [], board: d.board.map(p => ({ ...p, id: mask(p.id) })), raceTop: d.raceTop.map(p => ({ ...p, id: mask(p.id) })) });
 }
 const mask = id => crypto.createHash('sha256').update('screen:' + id).digest('hex').slice(0, 12);
 setInterval(() => push(true), 1000);
