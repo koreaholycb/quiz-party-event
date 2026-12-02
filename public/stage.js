@@ -9,6 +9,7 @@ const STAGE_HTML = `
     <div id="sHint"></div>
     <img id="sImg" alt="" hidden>
     <div id="sBig"></div>
+    <ol id="sRules" class="intro-rules" hidden></ol>
     <div id="sWin"></div>
     <div id="sVote" hidden></div>
     <div class="track" id="qt" hidden><div id="bar"></div></div>
@@ -122,7 +123,14 @@ function render(d) {
   $('stage').hidden = isRank; $('rankcard').hidden = !isRank;
   $('qt').hidden = d.phase !== 'quiz' && d.phase !== 'vote'; $('sVote').hidden = !isVote;
   $('sImg').hidden = !isImg;
+  $('sRules').hidden = d.phase !== 'intro'; $('stage').classList.toggle('is-intro', d.phase === 'intro');
   $('sProg').textContent = d.q ? (d.practice ? `연습 문제 ${d.qn} (점수 없음)` : `${d.qn}/${d.qTotal}번째 문제`) : ''; $('sHint').textContent = d.q && d.q.hint ? '🏷️ ' + d.q.hint : ''; $('sWin').textContent = '';
+  if (d.phase === 'intro' && d.intro) {   // 게임 준비 화면: 이번 게임과 규칙
+    const t = d.intro;
+    $('sProg').textContent = `GAME ${t.no} / ${t.total}`; $('sBig').textContent = `${t.icon} ${t.name}`; $('sNote').textContent = '곧 시작해요!';
+    const k = t.key + t.rules.join('|');
+    if ($('sRules').dataset.k !== k) { $('sRules').dataset.k = k; $('sRules').innerHTML = t.rules.map(r => `<li>${esc(r)}</li>`).join(''); }
+  }
   if (d.phase === 'idle') { $('sBig').textContent = '송년의 밤'; $('sNote').textContent = d.nextGame ? `곧 시작해요! 첫 게임: ${d.nextGame}` : '곧 시작해요!'; }
   if (d.phase === 'quiz') { $('sBig').textContent = d.q.q; $('sNote').textContent = '정답을 입력해 주세요!'; }
   if (d.phase === 'quizWait') { $('sBig').textContent = d.q.q; $('sNote').textContent = '시간 종료! 곧 정답을 공개해요'; }

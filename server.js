@@ -51,7 +51,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v16';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v17';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -59,7 +59,7 @@ const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순�
 const VS = VOTE_MAX ? VOTES.slice(0, VOTE_MAX) : VOTES;
 const QS = QUIZ_MAX ? CHO.slice(0, QUIZ_MAX) : CHO;
 const S = { phase: 'idle', players: {}, qi: 0, qn: 0, q: null, qStart: 0, correct: {}, winner: null, awards: [],
-  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0, started: false, find: 0 };   // find: 최종 순위에서 찾아 보여줄 등수 (0이면 없음)   // started: 게임을 한 번이라도 시작했는지 (시작 후에는 이름 변경 불가)   // gi: 지금까지 시작한 게임 수
+  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0, started: false, find: 0, introG: null };   // introG: 준비 화면에 소개 중인 게임   // find: 최종 순위에서 찾아 보여줄 등수 (0이면 없음)   // started: 게임을 한 번이라도 시작했는지 (시작 후에는 이름 변경 불가)   // gi: 지금까지 시작한 게임 수
 const norm = s => String(s).replace(/\s/g, '').toLowerCase();
 const shown = a => a.filter(x => !x.startsWith('~')).join(' / ');
 const list = () => Object.values(S.players);
@@ -70,7 +70,7 @@ const VOTE_PH = ['vote', 'voteWait', 'voteReveal'];
 const IMG_PH = ['img', 'imgWon', 'imgReveal'];
 const imgNo = () => S.iq && S.iq.practice ? S.ik : S.ik - PRACTICE_N;   // 연습 문제는 1·2번, 본 문제는 1~20번으로 세요
 const phaseView = () => ({
-  v: VERSION, phase: S.phase, locked: S.started, qn: IMG_PH.includes(S.phase) ? imgNo() : VOTE_PH.includes(S.phase) ? S.vn : S.qn, sec: VOTE_PH.includes(S.phase) ? VOTE_SEC : QSEC,
+  v: VERSION, phase: S.phase, locked: S.started, intro: introView(), qn: IMG_PH.includes(S.phase) ? imgNo() : VOTE_PH.includes(S.phase) ? S.vn : S.qn, sec: VOTE_PH.includes(S.phase) ? VOTE_SEC : QSEC,
   q: ['quiz', 'quizWait'].includes(S.phase) ? { hint: S.q.hint, q: S.q.q }
     : ['vote', 'voteWait'].includes(S.phase) ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
     : ['img', 'imgWon'].includes(S.phase) ? { img: IMG_ON_PHONE ? IMG_DIR + S.iq.img : null, offline: IMG_OFFLINE, k: S.ik, practice: !!S.iq.practice } : null,
@@ -101,7 +101,7 @@ function push(force) {
     raceRes: S.phase === 'raceEnd' ? S.raceRes : [],
     rankStep: S.rankStep,
     order: GAME_ORDER.map(g => GAME_NAMES[g]), orderKeys: GAME_ORDER, gi: S.gi, nextGame: S.gi < GAME_ORDER.length ? GAME_NAMES[GAME_ORDER[S.gi]] : null, finalGame: S.gi >= GAME_ORDER.length,
-    find: S.find, started: S.started,
+    find: S.find, started: S.started, intro: introView(),
   };
   io.to('admin').emit('admin', d);
   // 빔프로젝터 화면에는 참가자 고유번호(id) 대신 가린 값을 보내요 (id를 알면 그 사람인 척 접속할 수 있어서)
@@ -240,17 +240,52 @@ function skip() {   // 건너뛰기: 게임 중이면 지금 게임을 바로 �
   }
   if (S.phase !== 'finalRank' && S.gi < GAME_ORDER.length) { S.gi++; push(true); }
 }
-function startNext() {   // 순서대로 다음 게임 시작. 더 이상 게임이 없으면 최종 순위 발표
+// ── 게임 준비 화면: 게임을 시작하기 전에 "이번 게임은 무엇이고 규칙은 무엇인지"를 휴대폰과 큰 화면에 보여줘요 ──
+// 규칙 문구는 위의 설정 숫자(제한시간·점수·문제 수)로 만들어져서, 설정을 바꾸면 안내도 같이 바뀌어요.
+const GAME_ICONS = { quiz: '🔤', image: '🖼️', vote: '⚖️', race: '🏃' };
+const hasQs = g => g === 'quiz' ? QS.length > 0 : g === 'image' ? IMGS.length > 0 : g === 'vote' ? VS.length > 0 : true;
+function rules(g) {
+  const mainImg = IMGS.length - PRACTICE_N;
+  if (g === 'quiz') return [
+    '큰 화면의 힌트와 초성을 보고 정답을 휴대폰에 입력해요',
+    `문제당 ${QSEC}초 · 총 ${QS.length}문제`,
+    QUIZ_FIRST_ONLY ? '가장 먼저 맞힌 1명만 점수를 받아요' : `빨리 맞힐수록 점수가 높아요 (가장 빠른 사람 ${QUIZ_BASE + QUIZ_SPEED_MAX}점 · 최소 ${QUIZ_BASE}점)`,
+    '틀려도 시간 안에는 몇 번이든 다시 입력할 수 있어요'];
+  if (g === 'image') return [
+    `${IMG_ON_PHONE ? '사진' : '큰 화면의 사진'} 일부를 보고 무엇인지 맞혀요`,
+    IMG_OFFLINE ? '정답을 알면 손을 들고 크게 외쳐요!' : '정답을 휴대폰에 입력해요 · 제한시간 없음',
+    `가장 먼저 맞힌 1명만 ${IMG_POINTS}점!`,
+    PRACTICE_N ? `연습 문제 ${PRACTICE_N}개로 먼저 해 보고, 본 게임 ${mainImg}문제` : `총 ${mainImg}문제`];
+  if (g === 'vote') return [
+    '두 가지 중 하나를 휴대폰에서 골라요',
+    `사람들이 더 적게 고른 쪽(소수파)이 정답! ${VOTE_POINTS}점`,
+    '두 쪽 인원이 같으면 모두 점수를 받아요',
+    `문제당 ${VOTE_SEC}초 · 총 ${VS.length}문제 · 시간 안에는 선택을 바꿀 수 있어요`];
+  if (g === 'race') return [
+    '휴대폰의 TAP 버튼을 최대한 빠르게 눌러요!',
+    `${RACE_SEC}초 동안 많이 누른 순서대로 순위가 정해져요`,
+    '점수: ' + RACE_PRIZES.map((p, i) => `${i + 1}등 ${p}점`).join(' · '),
+    `처음 ${RACE_HIDE}초는 순위가 비밀이에요 👀`];
+  return [];
+}
+const introView = () => S.phase === 'intro' ? { key: S.introG, name: GAME_NAMES[S.introG], icon: GAME_ICONS[S.introG], no: GAME_ORDER.indexOf(S.introG) + 1, total: GAME_ORDER.length, rules: rules(S.introG) } : null;
+function showIntro(g) { S.gen++; clearTimeout(S.timer); S.introG = g; S.phase = 'intro'; io.emit('phase', phaseView()); push(true); }
+function startGame(g) {   // 준비 화면에서 "진행"을 누르면 진짜로 게임을 시작해요
+  S.phase = 'idle';
+  if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'vote') startVote(); else if (g === 'race') startRace();
+  if (free()) startNext();   // 시작할 수 없는 게임(문제가 없음)이면 다음 게임으로
+}
+function startNext() {   // 순서대로 다음 게임의 준비 화면. 더 이상 게임이 없으면 최종 순위 발표
   while (S.gi < GAME_ORDER.length) {
     const g = GAME_ORDER[S.gi++];
-    if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'vote') startVote(); else if (g === 'race') startRace();
-    if (!free()) return;   // 게임이 시작됐어요 (문제가 하나도 없는 게임은 건너뛰어요)
+    if (hasQs(g)) return showIntro(g);   // 문제가 하나도 없는 게임은 건너뛰어요
   }
-  finalRank();
+  S.phase = 'gameEnd'; finalRank();
 }
 function advance() {
   switch (S.phase) {
     case 'idle': case 'gameEnd': return startNext();
+    case 'intro': return startGame(S.introG);
     case 'quizWait': return revealQ();
     case 'quizReveal': return next();
     case 'voteWait': return revealVote();
@@ -264,7 +299,7 @@ function manualStart(g) {   // 수동 조작: 원하는 게임을 처음부터 �
   const i = GAME_ORDER.indexOf(g); if (i < 0) return;
   if (!free()) { S.gen++; clearTimeout(S.timer); S.phase = 'idle'; }   // 다른 게임이 진행 중이면 먼저 멈춰요
   S.gi = i + 1;
-  if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'vote') startVote(); else if (g === 'race') startRace();
+  if (hasQs(g)) showIntro(g);   // 바로 시작할 때도 준비 화면부터 보여줘요
 }
 
 const fails = {};

@@ -134,8 +134,8 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const NAMES = { idle: '대기 중', quiz: '초성 퀴즈 진행 중', quizWait: '시간 종료 · 정답 확인 대기', quizReveal: '정답 공개',
   img: '이미지 퀴즈 진행 중', imgWon: '이미지 퀴즈 · 정답자 나옴', imgReveal: '이미지 퀴즈 정답 공개',
   vote: '다수결 눈치 게임 진행 중', voteWait: '시간 종료 · 결과 공개 대기', voteReveal: '다수결 결과 공개',
-  raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', gameEnd: '쉬는 시간', finalRank: '최종 순위 발표' };
-const PAGE_V = 'v16';
+  intro: '게임 준비 화면 (규칙 안내)', raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', gameEnd: '쉬는 시간', finalRank: '최종 순위 발표' };
+const PAGE_V = 'v17';
 let pw = sessionStorage.getItem('pw') || '', last = null, awardOpen = false;
 Stage.mount($('preview'));
 
@@ -156,8 +156,9 @@ const inGame = d => !['idle', 'gameEnd', 'finalRank'].includes(d.phase);
 function goState(d) {   // 진행 버튼의 이름과 눌러도 되는지
   const fin = d.finalGame, last = d.lastQ ? (fin ? '최종 순위 발표 🏆' : '게임 종료 ▶') : null;
   switch (d.phase) {
-    case 'idle': return [d.nextGame ? `${d.nextGame} 시작 ▶` : '최종 순위 발표 🏆', false];
-    case 'gameEnd': return [d.nextGame ? `다음 게임: ${d.nextGame} 시작 ▶` : '최종 순위 발표 🏆', false];
+    case 'idle': return [d.nextGame ? `${d.nextGame} 규칙 안내 ▶` : '최종 순위 발표 🏆', false];
+    case 'gameEnd': return [d.nextGame ? `다음 게임: ${d.nextGame} 규칙 안내 ▶` : '최종 순위 발표 🏆', false];
+    case 'intro': return [`${d.intro ? d.intro.name : '게임'} 시작 ▶`, false];
     case 'quiz': return ['문제 진행 중… (시간이 끝나면 눌러요)', true];
     case 'quizWait': return ['정답 공개 ✔', false];
     case 'quizReveal': return [last || '다음 문제 ▶', false];

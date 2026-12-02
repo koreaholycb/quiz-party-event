@@ -178,3 +178,19 @@ button.g{background:linear-gradient(180deg,#fff,#f4ecda)}
 /* 행사 포스터 (입장·대기 화면) */
 .poster{display:block;width:100%;height:auto;margin:18px 0 0;border-radius:14px;position:relative;z-index:1;
   border:2px solid var(--gold-mid);box-shadow:0 0 0 5px rgba(7,20,40,.7),0 0 0 6.5px rgba(243,201,105,.55),0 16px 36px rgba(0,0,0,.55)}
+/* 게임 준비 화면 (휴대폰 · 큰 화면 공통) */
+.intro-card{text-align:center;padding:22px 18px}
+.intro-ic{font-size:64px;line-height:1;filter:drop-shadow(0 6px 14px rgba(217,169,63,.5))}
+.intro-nm{margin:10px 0 14px;font-size:34px;color:var(--ink)}
+.intro-rules{list-style:none;padding:0;margin:0;text-align:left;counter-reset:r}
+.intro-rules li{counter-increment:r;position:relative;padding:10px 12px 10px 48px;margin:0 0 8px;border-radius:12px;background:rgba(243,201,105,.18);border:1px solid rgba(217,169,63,.45);line-height:1.4;font-size:18px;word-break:keep-all;color:var(--ink)}
+.intro-rules li::before{content:counter(r);position:absolute;left:12px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;
+  background:linear-gradient(180deg,#fff0bf,#e0ac45);color:#1c1b2e;font-weight:800;font-size:15px;display:flex;align-items:center;justify-content:center}
+.stage .intro-rules{max-width:980px;margin:14px auto 6px;width:100%}
+.stage .intro-rules li{display:flex;align-items:center;justify-content:flex-start;background:rgba(255,255,255,.07);border-color:rgba(243,201,105,.5);color:#fff;font-size:clamp(18px,2.2vw,30px);padding:12px 18px 12px 64px}
+.stage .intro-rules li::before{width:34px;height:34px;font-size:19px;left:16px}
+#show .stage .intro-rules{max-width:min(78vw,1400px)}
+#show .stage .intro-rules li{font-size:clamp(22px,2.4vw,44px);padding:1.4vh 2vw 1.4vh 6vw;margin-bottom:1.2vh}
+#show .stage .intro-rules li::before{width:clamp(32px,3vw,56px);height:clamp(32px,3vw,56px);font-size:clamp(18px,1.6vw,30px);left:1.6vw}
+.stage.is-intro #sBig{font-size:clamp(36px,5vw,64px);white-space:nowrap}
+#show .stage.is-intro #sBig{font-size:clamp(48px,6.2vw,120px)}
