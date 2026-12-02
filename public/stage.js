@@ -125,6 +125,7 @@ function render(d) {
   $('qt').hidden = d.phase !== 'quiz' && d.phase !== 'vote'; $('sVote').hidden = !isVote;
   $('sImg').hidden = !isImg;
   $('sRules').hidden = d.phase !== 'intro'; $('stage').classList.toggle('is-intro', d.phase === 'intro');
+  $('stage').classList.toggle('is-quiz', ['quiz', 'quizWait', 'quizReveal'].includes(d.phase));   // 초성 퀴즈: 글씨를 크게
   $('stage').classList.toggle('is-img', d.phase === 'img' || d.phase === 'imgWon');   // 이미지 문제: 사진만 크게
   $('stage').classList.toggle('is-imgrev', d.phase === 'imgReveal');                   // 정답 공개: 왼쪽 사진 + 오른쪽 정답·정답자
   $('sProg').textContent = d.q ? (d.practice ? `연습 문제 ${d.qn} (점수 없음)` : `${d.qn}/${d.qTotal}번째 문제`) : ''; $('sHint').textContent = d.q && d.q.hint ? '🏷️ ' + d.q.hint : ''; $('sWin').textContent = '';
@@ -135,6 +136,7 @@ function render(d) {
     if ($('sRules').dataset.k !== k) { $('sRules').dataset.k = k; $('sRules').innerHTML = t.rules.map(r => `<li>${esc(r)}</li>`).join(''); }
   }
   if (d.phase === 'idle') { $('sBig').textContent = '송년의 밤'; $('sNote').textContent = d.nextGame ? `곧 시작해요! 첫 게임: ${d.nextGame}` : '곧 시작해요!'; }
+  if (['quiz', 'quizWait', 'quizReveal'].includes(d.phase)) $('sBig').style.setProperty('--n', Math.max([...(d.phase === 'quizReveal' ? d.q.answer : d.q.q)].length, 2));   // 글자 수에 맞춰 화면 폭을 넘지 않게
   if (d.phase === 'quiz') { $('sBig').textContent = d.q.q; $('sNote').textContent = '정답을 입력해 주세요!'; }
   if (d.phase === 'quizWait') { $('sBig').textContent = d.q.q; $('sNote').textContent = '시간 종료! 곧 정답을 공개해요'; }
   if (d.phase === 'quizReveal') { $('sBig').textContent = d.q.answer; $('sWin').textContent = d.winner ? '🥇 가장 빨리 맞힌 사람: ' + d.winner : '아무도 맞히지 못했어요'; $('sNote').textContent = d.correctN ? `${d.correctN}명이 맞혔어요` : ''; }

@@ -97,3 +97,11 @@ li.off{opacity:.5}
 #show .stage.is-imgrev #sWin{font-size:clamp(28px,3.2vw,72px)}
 .stage.is-imgrev #sWin{white-space:pre-line}
 .stage.is-imgrev #sWin::first-line{font-size:.62em;color:#f6ecd6}
+
+/* ── 초성 퀴즈 큰 화면: 글씨를 화면에 맞게 최대한 크게 (글자 수가 많으면 폭에 맞춰 줄여요) ── */
+#show .stage.is-quiz #sProg{font-size:clamp(24px,2.4vw,46px)}
+#show .stage.is-quiz #sHint{font-size:clamp(48px,6.4vw,130px);margin:.5vh 0 1vh}
+#show .stage.is-quiz #sBig{font-size:min(30vh,calc(86vw / (var(--n,4) * 1.08)));line-height:1.1;white-space:nowrap;margin:1vh 0}
+#show .stage.is-quiz #sWin{font-size:clamp(36px,4.6vw,96px)}
+#show .stage.is-quiz #sNote{font-size:clamp(28px,3.2vw,64px)}
+#show .stage.is-quiz .track{height:3vh;border-radius:2vh}
