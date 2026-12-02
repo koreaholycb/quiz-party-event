@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>송년의 밤 · 큰 화면</title>
+<link rel="stylesheet" href="/stage.css">
+<link rel="stylesheet" href="/theme.css">
+<style>
+/* 빔프로젝터 화면: 조작 버튼 없이 무대만 화면 가득 보여줘요 */
+html,body{height:100%}
+body{padding:0;overflow:hidden}
+main#show{max-width:none;height:100vh;padding:3vh 3vw;display:flex;flex-direction:column}
+#show .card{margin:0;flex:1;min-height:0}
+#show .stage{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3vh 3vw}
+#show #sProg{font-size:clamp(20px,2.4vw,40px)}
+#show #sHint{font-size:clamp(36px,5vw,90px)}
+#show #sBig{font-size:clamp(60px,10vw,190px)}
+#show #sWin{font-size:clamp(32px,4.6vw,86px)}
+#show #sNote{font-size:clamp(22px,2.6vw,46px);margin-top:1vh}
+#show #sImg{max-height:58vh}
+#show .track{width:70vw;max-width:70vw;height:2.2vh;min-height:14px}
+#show #rkMore>b{font-size:clamp(20px,2vw,34px);margin-bottom:8px}
+#show #lanes{width:100%;max-width:none;--rh:min(8vh,80px)}
+#show .lane b{width:22vw;font-size:clamp(22px,2.6vw,44px)}
+#show .vcol{max-width:40vw}
+#show .vt{font-size:clamp(28px,3.6vw,64px)}
+#show .vbarw{height:28vh}
+#show #rankcard{display:flex;flex-direction:column;padding:3vh 3vw}
+#show #rankcard[hidden]{display:none}
+#show #rkT{font-size:clamp(36px,4.4vw,80px)}
+#show #podium{flex:none}
+#show .pod{max-width:26vw}
+#show .pod .m{font-size:clamp(48px,6vw,110px)}
+#show .pod .n{font-size:clamp(32px,4.4vw,84px)}
+#show .pod .s{font-size:clamp(18px,2vw,34px)}
+#show #rkMore{flex:1;min-height:0;display:flex;flex-direction:column}
+#show #rkMore[hidden]{display:none}
+#show #rkMore .scroll{flex:1;min-height:0;max-height:none}
+#show li{font-size:clamp(18px,1.8vw,30px)}
+#show li.hi{font-size:clamp(22px,2.2vw,38px)}
+/* 로그인 */
+#gate{max-width:440px;margin:18vh auto 0;padding:0 16px;position:relative;z-index:1}
+#gate input,#gate button{width:100%}
+#gate button{margin-top:10px}
+#fs{position:fixed;right:16px;bottom:14px;z-index:5;font-size:15px;padding:8px 14px;opacity:.85}
+#off{position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:5;background:#c8323c;color:#fff;padding:6px 16px;border-radius:99px;font-size:18px}
+</style></head><body>
+
+<section id="gate">
+  <h1>큰 화면</h1>
+  <p class="sub">빔프로젝터에 띄울 화면이에요. 관리자 비밀번호를 입력해 주세요.</p>
+  <div class="card"><input id="pw" type="password" placeholder="비밀번호" autocomplete="current-password"><button id="ok">화면 켜기</button></div>
+  <p class="err" id="err"></p>
+</section>
+<main id="show" hidden></main>
+<button id="fs" class="g" hidden>⛶ 전체 화면</button>
+<div id="off" hidden>⚠ 서버 연결이 끊겼어요 · 다시 연결하는 중…</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="/stage.js"></script>
+<script>
+// 이 화면은 보기 전용이에요. 진행은 관리자 화면(/admin.html)에서 해요.
+const $ = id => document.getElementById(id), s = io(), KEY = 'qp_screen_pw';
+const store = { get: () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } },
+  set: v => { try { v ? localStorage.setItem(KEY, v) : localStorage.removeItem(KEY); } catch (e) {} } };
+let pw = store.get();
+Stage.mount($('show'));
+function login() {
+  if (!pw) return;
+  s.emit('screenAuth', pw, r => {
+    if (r.err) { store.set(''); pw = ''; $('err').textContent = r.err; $('gate').hidden = false; $('show').hidden = true; $('fs').hidden = true; return; }
+    store.set(pw); $('gate').hidden = true; $('show').hidden = false; $('fs').hidden = !!document.fullscreenElement;
+  });
+}
+s.on('connect', () => { $('off').hidden = true; login(); });
+s.on('disconnect', () => { if (!$('show').hidden) $('off').hidden = false; });
+$('ok').onclick = () => { pw = $('pw').value; $('err').textContent = ''; login(); };
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('ok').click(); };
+$('fs').onclick = () => document.documentElement.requestFullscreen && document.documentElement.requestFullscreen().catch(() => {});
+document.addEventListener('fullscreenchange', () => { $('fs').hidden = !!document.fullscreenElement || $('show').hidden; });
+s.on('admin', d => Stage.render(d));
+</script></body></html>

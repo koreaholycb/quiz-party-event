@@ -51,7 +51,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v15';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v16';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -59,7 +59,7 @@ const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순�
 const VS = VOTE_MAX ? VOTES.slice(0, VOTE_MAX) : VOTES;
 const QS = QUIZ_MAX ? CHO.slice(0, QUIZ_MAX) : CHO;
 const S = { phase: 'idle', players: {}, qi: 0, qn: 0, q: null, qStart: 0, correct: {}, winner: null, awards: [],
-  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0, started: false };   // started: 게임을 한 번이라도 시작했는지 (시작 후에는 이름 변경 불가)   // gi: 지금까지 시작한 게임 수
+  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0, started: false, find: 0 };   // find: 최종 순위에서 찾아 보여줄 등수 (0이면 없음)   // started: 게임을 한 번이라도 시작했는지 (시작 후에는 이름 변경 불가)   // gi: 지금까지 시작한 게임 수
 const norm = s => String(s).replace(/\s/g, '').toLowerCase();
 const shown = a => a.filter(x => !x.startsWith('~')).join(' / ');
 const list = () => Object.values(S.players);
@@ -83,7 +83,7 @@ function push(force) {
   const o = ranked(), inQ = S.phase === 'quiz', hasQ = ['quiz', 'quizWait', 'quizReveal'].includes(S.phase), isImg = IMG_PH.includes(S.phase), isVote = VOTE_PH.includes(S.phase);
   const elapsed = S.phase === 'race' ? now - S.raceStart : 0;
   const showTop = S.phase === 'raceEnd' || (S.phase === 'race' && elapsed >= RACE_HIDE * 1000);   // 처음 5초는 서버에서도 보내지 않아요
-  io.to('admin').emit('admin', {
+  const d = {
     v: VERSION, phase: S.phase, qn: isImg ? imgNo() : isVote ? S.vn : S.qn, qTotal: isImg ? IMGS.length - PRACTICE_N : isVote ? VS.length : QS.length, lastQ: isImg ? S.ii >= IMGS.length : isVote ? S.vi >= VS.length : S.qi >= QS.length,
     sec: isVote ? VOTE_SEC : QSEC, raceSec: RACE_SEC, raceHide: RACE_HIDE,
     q: hasQ ? { hint: S.q.hint, q: S.q.q, answer: S.phase === 'quizReveal' ? shown(S.q.a) : null }
@@ -100,9 +100,14 @@ function push(force) {
     raceTop: showTop ? top5().map(p => ({ id: p.id, name: p.name, taps: p.taps })) : [],
     raceRes: S.phase === 'raceEnd' ? S.raceRes : [],
     rankStep: S.rankStep,
-    order: GAME_ORDER.map(g => GAME_NAMES[g]), gi: S.gi, nextGame: S.gi < GAME_ORDER.length ? GAME_NAMES[GAME_ORDER[S.gi]] : null, finalGame: S.gi >= GAME_ORDER.length,
-  });
+    order: GAME_ORDER.map(g => GAME_NAMES[g]), orderKeys: GAME_ORDER, gi: S.gi, nextGame: S.gi < GAME_ORDER.length ? GAME_NAMES[GAME_ORDER[S.gi]] : null, finalGame: S.gi >= GAME_ORDER.length,
+    find: S.find, started: S.started,
+  };
+  io.to('admin').emit('admin', d);
+  // 빔프로젝터 화면에는 참가자 고유번호(id) 대신 가린 값을 보내요 (id를 알면 그 사람인 척 접속할 수 있어서)
+  io.to('screen').emit('admin', { ...d, awards: [], board: d.board.map(p => ({ ...p, id: mask(p.id) })), raceTop: d.raceTop.map(p => ({ ...p, id: mask(p.id) })) });
 }
+const mask = id => crypto.createHash('sha256').update('screen:' + id).digest('hex').slice(0, 12);
 setInterval(() => push(true), 1000);
 
 // ── 초성 게임: questions.js 위에서 아래 순서대로 출제 ──
@@ -143,7 +148,7 @@ function endGame() {   // 한 게임이 끝났어요. 게임별 순위는 알려
 }
 function finalRank() {   // 모든 게임이 끝난 뒤 전체 순위 발표 (3등 → 2등 → 1등 → 전체 순서로 하나씩)
   if (!free()) return;
-  S.phase = 'finalRank'; S.rankStep = 0;
+  S.phase = 'finalRank'; S.rankStep = 0; S.find = 0;
   io.emit('phase', phaseView()); push(true);
 }
 
@@ -227,6 +232,14 @@ function toIdle() { S.gen++; clearTimeout(S.timer); S.phase = 'idle'; io.emit('p
 function stop() { if (!free() && S.gi > 0) S.gi--; toIdle(); }   // 진행 중인 게임을 중단하면, 그 게임부터 다시 시작할 수 있어요
 
 // ── 진행 버튼: 정해진 순서대로 알아서 다음 단계로 넘어가요 ──
+function skip() {   // 건너뛰기: 게임 중이면 지금 게임을 바로 끝내고 쉬는 화면으로, 쉬는 중이면 다음 게임을 건너뛰어요
+  if (!free()) {
+    S.gen++; clearTimeout(S.timer); S.phase = 'gameEnd';
+    if (S.gi >= GAME_ORDER.length) return finalRank();   // 마지막 게임이었다면 최종 순위 발표로
+    io.emit('phase', phaseView()); return push(true);
+  }
+  if (S.phase !== 'finalRank' && S.gi < GAME_ORDER.length) { S.gi++; push(true); }
+}
 function startNext() {   // 순서대로 다음 게임 시작. 더 이상 게임이 없으면 최종 순위 발표
   while (S.gi < GAME_ORDER.length) {
     const g = GAME_ORDER[S.gi++];
@@ -248,8 +261,9 @@ function advance() {
   }   // 문제 진행 중·달리기 중에는 기다려요
 }
 function manualStart(g) {   // 수동 조작: 원하는 게임을 처음부터 다시 시작하고, 순서는 그 게임 다음부터 이어가요
-  if (!free()) return;
-  const i = GAME_ORDER.indexOf(g); if (i >= 0) S.gi = i + 1;
+  const i = GAME_ORDER.indexOf(g); if (i < 0) return;
+  if (!free()) { S.gen++; clearTimeout(S.timer); S.phase = 'idle'; }   // 다른 게임이 진행 중이면 먼저 멈춰요
+  S.gi = i + 1;
   if (g === 'quiz') startQuiz(); else if (g === 'image') startImg(); else if (g === 'vote') startVote(); else if (g === 'race') startRace();
 }
 
@@ -306,7 +320,8 @@ io.on('connection', s => {
   });
   s.on('disconnect', () => { if (me && me.sid === s.id) { me.sid = null; push(); } });
 
-  s.on('auth', (pw, cb) => {
+  const auth = (pw, cb, room) => {
+    if (typeof cb !== 'function') return;
     const want = process.env.ADMIN_PASSWORD;
     if (!want) return cb({ err: '서버에 ADMIN_PASSWORD가 설정되지 않았어요.' });
     const key = String(s.handshake.headers['x-forwarded-for'] || s.handshake.address || '').split(',')[0].trim();
@@ -315,13 +330,18 @@ io.on('connection', s => {
     if (f.n >= 10) return cb({ err: '시도가 너무 많아요. 10분 뒤에 다시 해 주세요.' });
     const h = x => crypto.createHash('sha256').update(String(x)).digest();
     if (!crypto.timingSafeEqual(h(pw), h(want))) { f.n++; return cb({ err: '비밀번호가 맞지 않아요.' }); }
-    s.isAdmin = true; s.join('admin'); cb({ ok: 1 }); push(true);
-  });
+    if (room === 'admin') s.isAdmin = true;   // 빔프로젝터 화면(screen)은 보기만 하고 조작은 못 해요
+    s.join(room); cb({ ok: 1 }); push(true);
+  };
+  s.on('auth', (pw, cb) => auth(pw, cb, 'admin'));
+  s.on('screenAuth', (pw, cb) => auth(pw, cb, 'screen'));
   const A = (ev, fn) => s.on(ev, (...a) => { if (s.isAdmin) fn(...a); });
   A('rank', endGame);   // 수동 조작: 게임 끝내기
   A('advance', advance);
   A('manual', g => manualStart(String(g)));
-  A('skip', () => { if (free() && S.gi < GAME_ORDER.length) { S.gi++; push(true); } });   // 다음 게임 건너뛰기
+  A('skip', skip);   // 건너뛰기 (게임 중: 지금 게임 끝내기 / 쉬는 중: 다음 게임 건너뛰기)
+  A('find', n => { n = Math.max(0, Math.min(Math.floor(Number(n)) || 0, 9999)); S.find = S.phase === 'finalRank' ? n : 0; push(true); });   // 최종 순위: 이 등수를 큰 화면에 크게 보여줘요
+  A('rankStep', n => { if (S.phase !== 'finalRank') return; S.rankStep = Math.max(0, Math.min(Math.floor(Number(n)) || 0, 4)); push(true); });   // 최종 순위: 단계 바로 가기
   A('restartOrder', () => { S.gi = 0; toIdle(); });                                       // 게임 순서를 처음부터
   A('stop', stop);
   A('award', (id, pts) => {   // 관리자가 직접 점수 주기 (이미지 게임 중에만)

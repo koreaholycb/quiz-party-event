@@ -1,0 +1,172 @@
+// 큰 화면(무대) 그리기: 관리자 화면의 미리보기와 빔프로젝터 화면(screen.html)이 같이 써요.
+// 무대 부분의 모양(HTML)은 STAGE_HTML 에 있어요. 두 화면이 똑같이 보이도록 여기 한 곳만 고치면 돼요.
+(function () {
+const $ = id => document.getElementById(id);
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const STAGE_HTML = `
+  <div class="card stage" id="stage">
+    <div id="sProg"></div>
+    <div id="sHint"></div>
+    <img id="sImg" alt="" hidden>
+    <div id="sBig"></div>
+    <div id="sWin"></div>
+    <div id="sVote" hidden></div>
+    <div class="track" id="qt" hidden><div id="bar"></div></div>
+    <div id="sNote"></div>
+    <div id="lanes"></div>
+  </div>
+  <div class="card" id="rankcard" hidden>
+    <h2 id="rkT"></h2>
+    <div id="podium"></div>
+    <div id="rfOut" hidden></div>
+    <div id="rkMore" hidden>
+      <b>전체 순위</b>
+      <div class="scroll"><ol id="rkList"></ol></div>
+    </div>
+  </div>`;
+const medal = i => ['🥇', '🥈', '🥉'][i] || i + 1;
+const COLORS = ['#ff5d5d', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#06b6d4', '#f97316', '#6366f1', '#eab308'];
+const colorOf = id => COLORS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const runner = c => `<svg viewBox="0 0 44 66" aria-hidden="true">
+<g class="a2"><path d="M22 24 L33 36" stroke="#12122b" stroke-width="5" stroke-linecap="round" fill="none"/></g>
+<g class="l2"><path d="M22 40 L30 62" stroke="#12122b" stroke-width="6" stroke-linecap="round" fill="none"/></g>
+<path d="M22 20 L22 40" stroke="#12122b" stroke-width="14" stroke-linecap="round" fill="none"/>
+<path d="M22 20 L22 40" stroke="${c}" stroke-width="9" stroke-linecap="round" fill="none"/>
+<g class="l1"><path d="M22 40 L14 62" stroke="#12122b" stroke-width="6" stroke-linecap="round" fill="none"/></g>
+<g class="a1"><path d="M22 24 L11 36" stroke="#12122b" stroke-width="5" stroke-linecap="round" fill="none"/></g>
+<circle cx="22" cy="10" r="9" fill="#ffd9b0" stroke="#12122b" stroke-width="2.5"/>
+<circle cx="25.5" cy="9" r="1.5" fill="#12122b"/></svg>`;
+const laneEls = {}, LANE = {};
+function clearLanes() { for (const id of Object.keys(laneEls)) { laneEls[id].remove(); delete laneEls[id]; delete LANE[id]; } }
+
+// 달리기: 끝이 없는 트랙. 땅이 뒤로 흘러가서 계속 앞으로 달리는 것처럼 보여요.
+// 1등이 오른쪽에 서고, 터치가 적을수록 뒤(왼쪽)로 처져요. 땅이 흐르는 속도는 그 사람의 터치 속도예요.
+function drawLanes(d) {
+  const ids = d.raceTop.map(p => p.id), now = performance.now();
+  for (const id of Object.keys(laneEls)) if (!ids.includes(id)) { laneEls[id].remove(); delete laneEls[id]; delete LANE[id]; }
+  const lead = d.raceTop.length ? d.raceTop[0].taps : 0;
+  d.raceTop.forEach((p, i) => {
+    let el = laneEls[p.id];
+    if (!el) {
+      el = laneEls[p.id] = document.createElement('div'); el.className = 'lane';
+      el.innerHTML = `<b></b><div class="t"><i class="r runner">${runner(colorOf(p.id))}</i></div>`;
+      $('lanes').appendChild(el);
+      LANE[p.id] = { x: 0, speed: 0, target: 0, taps: p.taps, at: now };
+    }
+    const L = LANE[p.id];
+    if (now - L.at > 150) {
+      L.target = d.phase === 'race' ? Math.max((p.taps - L.taps) / ((now - L.at) / 1000), 0) : 0;
+      L.taps = p.taps; L.at = now;
+    }
+    el.style.order = i;
+    el.querySelector('b').textContent = `${medal(i)} ${p.name}`;
+    el.querySelector('.r').style.left = Math.max(88 - Math.min(lead - p.taps, 78), 8) + '%';
+  });
+}
+let podKey = '';
+function drawPodium(d) {   // 3등 → 2등 → 1등 순서로 한 명씩 공개해요 (아직 공개 전이면 ❓)
+  const top = d.board.slice(0, 3), key = d.phase + '|' + d.rankStep + '|' + top.map(p => p.name + p.score).join(',');
+  if (key === podKey) return; podKey = key;   // 바뀐 게 없으면 다시 그리지 않아요 (공개 효과가 반복되지 않게)
+  const card = r => {
+    const shown = d.rankStep >= 4 - r, p = top[r - 1];
+    const cls = 'pod p' + r + (shown ? '' : ' q') + (shown && d.rankStep === 4 - r ? ' new' : '');
+    return `<div class="${cls}"><div class="m">${shown ? ['🥇', '🥈', '🥉'][r - 1] : '❓'}</div><div class="n">${shown ? (p ? esc(p.name) : '—') : r + '등'}</div><div class="s">${shown && p ? `${p.score}점` : ''}</div></div>`;
+  };
+  $('podium').innerHTML = card(2) + card(1) + card(3);
+}
+let voteKey = '';
+function drawVote(d) {   // A/B 두 칸. 공개 전에는 몇 명이 골랐는지만, 공개되면 막대가 차오르고 소수파가 반짝여요
+  const r = d.vres, rev = d.phase === 'voteReveal';
+  $('sBig').textContent = d.q.q;
+  $('sNote').textContent = rev ? '' : d.phase === 'vote' ? `더 적게 고른 쪽이 정답! · ${d.voted}명 선택 완료` : `시간 종료! ${d.voted}명이 골랐어요 · 곧 결과를 공개해요`;
+  $('sWin').textContent = rev ? (r.win.length === 2 ? '동수! 양쪽 모두 점수를 받아요 🎉' : r.win.length ? `🎉 소수파는 ${r.win[0]}! (${r.win[0] === 'A' ? r.ca : r.cb}명)` : '아무도 선택하지 않았어요') : '';
+  const key = d.phase + d.qn + (rev ? r.ca + ':' + r.cb : d.voted);
+  if (key === voteKey) return; voteKey = key;
+  const tot = rev ? Math.max(r.ca + r.cb, 1) : 1;
+  $('sVote').innerHTML = ['A', 'B'].map(k => {
+    const n = rev ? (k === 'A' ? r.ca : r.cb) : 0, win = rev && r.win.includes(k);
+    return `<div class="vcol ${rev ? (win ? 'win' : 'lose') : ''}"><div class="vl">${k}</div><div class="vt">${esc(k === 'A' ? d.q.a : d.q.b)}</div>
+      <div class="vbarw"><div class="vfill" data-h="${rev ? Math.round(n / tot * 100) : 0}"></div></div>
+      <div class="vn">${rev ? `${n}명 (${Math.round(n / tot * 100)}%)` : '?'}</div></div>`;
+  }).join('');
+  requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#sVote .vfill').forEach(e => e.style.height = e.dataset.h + '%')));
+}
+let lastFrame = performance.now();
+function frame(t) {
+  const dt = Math.min((t - lastFrame) / 1000, 0.1); lastFrame = t;
+  for (const id in LANE) {
+    const L = LANE[id], el = laneEls[id]; if (!el) continue;
+    L.speed += (L.target - L.speed) * Math.min(dt * 3, 1);
+    L.x = (L.x + L.speed * 45 * dt) % 76;
+    el.querySelector('.t').style.backgroundPosition = `${-L.x}px 0, 0 0`;
+    el.querySelector('.r').classList.toggle('run', L.speed > 0.4);
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+let last = null, lastQn = -1, raceEndAt = 0, listKey = '', findKey = '';
+function markFound(d) {   // 관리자가 등수를 고르면 그 사람을 크게 보여주고, 목록에서도 표시해요 (경품 추첨용)
+  const n = d.find, p = n && d.board[n - 1], box = $('rfOut');
+  document.querySelectorAll('#rkList li.hit').forEach(el => el.classList.remove('hit'));
+  box.hidden = !n || d.rankStep < 4;   // 시상대 발표 중에는 숨기고, 전체 순위에서만 보여요
+  if (!n) return;
+  box.innerHTML = p ? `<span class="fr">🎁 ${n}등</span><span class="fn">${esc(p.name)}</span><span class="fs">${p.score}점</span>` : `<span class="fr">${n}등</span><span class="fs">해당 등수가 없어요</span>`;
+  const el = $('rr' + n);
+  if (el) { el.classList.add('hit'); if (findKey !== String(n)) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+  findKey = String(n);
+}
+function render(d) {
+  last = d;
+  const isRank = d.phase === 'finalRank', isImg = ['img', 'imgWon', 'imgReveal'].includes(d.phase), isVote = ['vote', 'voteWait', 'voteReveal'].includes(d.phase);
+  $('stage').hidden = isRank; $('rankcard').hidden = !isRank;
+  $('qt').hidden = d.phase !== 'quiz' && d.phase !== 'vote'; $('sVote').hidden = !isVote;
+  $('sImg').hidden = !isImg;
+  $('sProg').textContent = d.q ? (d.practice ? `연습 문제 ${d.qn} (점수 없음)` : `${d.qn}/${d.qTotal}번째 문제`) : ''; $('sHint').textContent = d.q && d.q.hint ? '🏷️ ' + d.q.hint : ''; $('sWin').textContent = '';
+  if (d.phase === 'idle') { $('sBig').textContent = '송년의 밤'; $('sNote').textContent = d.nextGame ? `곧 시작해요! 첫 게임: ${d.nextGame}` : '곧 시작해요!'; }
+  if (d.phase === 'quiz') { $('sBig').textContent = d.q.q; $('sNote').textContent = '정답을 입력해 주세요!'; }
+  if (d.phase === 'quizWait') { $('sBig').textContent = d.q.q; $('sNote').textContent = '시간 종료! 곧 정답을 공개해요'; }
+  if (d.phase === 'quizReveal') { $('sBig').textContent = d.q.answer; $('sWin').textContent = d.winner ? '🥇 가장 빨리 맞힌 사람: ' + d.winner : '아무도 맞히지 못했어요'; $('sNote').textContent = d.correctN ? `${d.correctN}명이 맞혔어요` : ''; }
+  if (isImg) {
+    if ($('sImg').dataset.u !== d.q.img) { $('sImg').dataset.u = d.q.img; $('sImg').src = d.q.img; }
+    $('sBig').textContent = d.phase === 'imgReveal' ? d.q.answer : d.phase === 'imgWon' ? '🎉 정답자 등장!' : '';
+    if (d.phase === 'imgReveal' && !d.offline) $('sWin').textContent = d.winner ? '🥇 정답자: ' + d.winner : '정답자가 없었어요';
+    $('sNote').textContent = d.offline
+      ? (d.phase === 'img' ? '정답을 말로 외쳐 주세요! (제한시간 없음)' : d.awards.length ? '🥇 득점: ' + d.awards.map(a => a.name).join(', ') : '정답이 공개됐어요')
+      : d.phase === 'imgReveal' ? '' : d.phase === 'imgWon' ? '곧 정답을 공개해요' : '정답을 입력해 주세요! (제한시간 없음)';
+    if (d.practice && d.phase === 'img') $('sNote').textContent = '📝 연습 문제 · ' + $('sNote').textContent;
+    if (!d.practice && d.qn === 1 && d.phase === 'img') $('sNote').textContent = '🎯 본 게임 시작! ' + $('sNote').textContent;
+  }
+  if (isVote) drawVote(d);
+  if ((d.phase === 'quiz' || d.phase === 'vote') && lastQn !== d.phase + d.qn) {
+    lastQn = d.phase + d.qn;
+    const b = $('bar'); b.style.transition = 'none'; b.style.width = (d.left / (d.sec * 1000) * 100) + '%';
+    requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = `width ${d.left}ms linear`; b.style.width = '0'; }));
+  }
+  if (d.phase === 'raceCount') { clearLanes(); $('sBig').textContent = '달리기 준비!'; $('sNote').textContent = '휴대폰의 TAP 버튼을 빠르게 눌러요!'; }
+  if (d.phase === 'race') {
+    raceEndAt = Date.now() + d.raceLeft;
+    $('sNote').textContent = d.raceElapsed < d.raceHide * 1000 ? '누가 앞서 갈까요? 👀 잠시 뒤 1~5등이 공개돼요' : '1~5등만 보여요!';
+  }
+  if (d.phase === 'raceEnd') { $('sBig').textContent = '달리기 끝!'; $('sNote').textContent = ''; }
+  if (d.phase === 'gameEnd') { $('sBig').textContent = '잠시 쉬어 가요 ☕'; $('sNote').textContent = d.nextGame ? `다음 게임: ${d.nextGame}` : '모든 게임이 끝났어요! 곧 최종 순위를 발표해요'; }
+  if (['race', 'raceEnd'].includes(d.phase)) drawLanes(d);
+  else if (Object.keys(laneEls).length && d.phase !== 'raceCount') clearLanes();
+  if (isRank) {   // 3등 → 2등 → 1등 시상대 → 전체 순위
+    $('rkT').textContent = '🏆 최종 순위';
+    $('rkMore').hidden = d.rankStep < 4;
+    const key = d.board.map(p => p.id + ':' + p.score + ':' + p.name).join('|');
+    if (key !== listKey) {
+      listKey = key;
+      $('rkList').innerHTML = d.board.map((p, i) =>
+        `<li id="rr${i + 1}" class="${i < 3 ? 'hi' : ''}"><b>${i < 3 ? medal(i) : i + 1}</b> ${esc(p.name)}<span class="r2">${p.score}점</span></li>`).join('') || '<p class="mut">참가자가 없어요</p>';
+      findKey = '';
+    }
+    markFound(d);
+    drawPodium(d);
+  }
+}
+setInterval(() => { if (last && last.phase === 'race') $('sBig').textContent = '🏃 ' + Math.max(0, Math.ceil((raceEndAt - Date.now()) / 1000)) + '초'; }, 200);
+
+window.Stage = { mount: el => { el.innerHTML = STAGE_HTML; }, render, get last() { return last; } };
+})();

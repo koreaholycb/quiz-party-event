@@ -116,7 +116,7 @@ const showPoster = () => { $('wposter').hidden = !(posterOK && ['idle', 'gameEnd
   t.onload = () => { posterOK = true; document.querySelectorAll('.poster').forEach(el => el.src = t.src); $('join').querySelector('.poster').hidden = false; showPoster(); };
   t.onerror = () => poster(exts.slice(1));
   t.src = '/poster.' + exts[0];
-})(['png', 'jpg', 'jpeg', 'webp']);
+})(['jpg', 'png', 'jpeg', 'webp']);
 
 function join() {
   const name = $('nm').value.trim();
@@ -151,7 +151,8 @@ function startQ(d) {
 }
 s.on('phase', d => {
   phase = d.phase; showPoster();
-  if (d.locked) { $('rn').hidden = true; $('rnf').hidden = true; } else $('rn').hidden = false;   // 게임이 한 번 시작되면 이름 바꾸기를 숨겨요 $('ver').textContent = `화면 v15 · 서버 ${d.v || '?'}`;
+  if (d.locked) { $('rn').hidden = true; $('rnf').hidden = true; } else $('rn').hidden = false;   // 게임이 한 번 시작되면 이름 바꾸기를 숨겨요
+  $('ver').textContent = `화면 v16 · 서버 ${d.v || '?'}`;
   if (!joined) return show('join');
   if (d.phase === 'quiz') startQ(d);
   else if (d.phase === 'raceCount') { show('race'); $('rc').textContent = '준비!'; $('tap').disabled = true; $('tap').textContent = '…'; }
