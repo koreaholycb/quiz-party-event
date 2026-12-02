@@ -171,6 +171,7 @@ button.g{background:linear-gradient(180deg,#fff,#f4ecda)}
 .pod.q{background:rgba(255,255,255,.12);border-style:dashed}
 .pod.q,.pod.q *{color:#fff!important}
 #rankcard li{background:rgba(255,250,240,.95)}
+#rankcard li b{color:var(--gold-lo);min-width:1.6em;text-align:center}
 /* 다수결 결과: 이긴 쪽에 금빛 조명 */
 .vcol.win{box-shadow:0 0 0 2px var(--gold-hi),0 0 60px rgba(243,201,105,.8)}
 @media(prefers-reduced-motion:reduce){html::before,html::after,h1,button::after,.stage #sWin,#rankcard::before{animation:none}}
