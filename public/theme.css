@@ -174,3 +174,6 @@ button.g{background:linear-gradient(180deg,#fff,#f4ecda)}
 /* 다수결 결과: 이긴 쪽에 금빛 조명 */
 .vcol.win{box-shadow:0 0 0 2px var(--gold-hi),0 0 60px rgba(243,201,105,.8)}
 @media(prefers-reduced-motion:reduce){html::before,html::after,h1,button::after,.stage #sWin,#rankcard::before{animation:none}}
+/* 행사 포스터 (입장·대기 화면) */
+.poster{display:block;width:100%;height:auto;margin:18px 0 0;border-radius:14px;position:relative;z-index:1;
+  border:2px solid var(--gold-mid);box-shadow:0 0 0 5px rgba(7,20,40,.7),0 0 0 6.5px rgba(243,201,105,.55),0 16px 36px rgba(0,0,0,.55)}

@@ -44,6 +44,7 @@ button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
     <p class="err" id="err"></p>
   </div>
   <p id="ver" style="font-size:13px;opacity:.6;margin:8px 0 0"></p>
+  <img class="poster" alt="행사 포스터" hidden>
 </section>
 
 <section id="wait" hidden>
@@ -52,6 +53,7 @@ button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
   <div class="card"><p id="wm" style="margin:0">관리자가 시작하면 문제가 나와요.</p></div>
   <button id="rn" type="button" style="background:#fff">이름 바꾸기</button>
   <form id="rnf" hidden><input id="rni" maxlength="8" placeholder="새 이름 (8자까지)" autocomplete="off"><button type="submit">저장</button></form>
+  <img class="poster" alt="행사 포스터" hidden>
 </section>
 
 <section id="quiz" hidden>
@@ -104,6 +106,14 @@ let id = L.qp_id || (L.qp_id = Math.random().toString(36).slice(2) + Date.now().
 let joined = false, phase = 'idle', curQ = -1, done = false, cnt = 0, pend = 0, goal = 80;
 const show = x => ['join', 'wait', 'quiz', 'res', 'race', 'imgq', 'won', 'vote'].forEach(k => $(k).hidden = k !== x);
 $('nm').value = L.qp_name || '';
+// 행사 포스터: public 폴더에 poster.png (또는 .jpg · .jpeg · .webp) 를 올리면 입장 화면과 대기 화면에 보여요. 없으면 아무것도 안 보여요.
+(function poster(exts) {
+  if (!exts.length) return;
+  const t = new Image();
+  t.onload = () => document.querySelectorAll('.poster').forEach(el => { el.src = t.src; el.hidden = false; });
+  t.onerror = () => poster(exts.slice(1));
+  t.src = '/poster.' + exts[0];
+})(['png', 'jpg', 'jpeg', 'webp']);
 
 function join() {
   const name = $('nm').value.trim();
