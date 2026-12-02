@@ -77,9 +77,10 @@ function drawPodium(d) {   // 3등 → 2등 → 1등 순서로 한 명씩 공개
   $('podium').innerHTML = card(2) + card(1) + card(3);
 }
 let voteKey = '';
+const lineLen = t => Math.max(...String(t).split('\n').map(l => [...l].reduce((n, c) => n + (c === ' ' ? .4 : 1), 0)), 4);   // 가장 긴 줄의 글자 수 (띄어쓰기는 좁게)
 function drawVote(d) {   // A/B 두 칸. 공개 전에는 몇 명이 골랐는지만, 공개되면 막대가 차오르고 소수파가 반짝여요
   const r = d.vres, rev = d.phase === 'voteReveal';
-  $('sBig').textContent = d.q.q;
+  $('sBig').textContent = d.q.q; $('sBig').style.setProperty('--n', Math.max([...d.q.q].length, 6));   // 질문 길이에 맞춰 한 줄에 들어가게
   $('sNote').textContent = rev ? '' : d.phase === 'vote' ? `더 적게 고른 쪽이 정답! · ${d.voted}명 선택 완료` : `시간 종료! ${d.voted}명이 골랐어요 · 곧 결과를 공개해요`;
   $('sWin').textContent = rev ? (r.win.length === 2 ? '동수! 양쪽 모두 점수를 받아요 🎉' : r.win.length ? `🎉 소수파는 ${r.win[0]}! (${r.win[0] === 'A' ? r.ca : r.cb}명)` : '아무도 선택하지 않았어요') : '';
   const key = d.phase + d.qn + (rev ? r.ca + ':' + r.cb : d.voted);
@@ -87,7 +88,7 @@ function drawVote(d) {   // A/B 두 칸. 공개 전에는 몇 명이 골랐는�
   const tot = rev ? Math.max(r.ca + r.cb, 1) : 1;
   $('sVote').innerHTML = ['A', 'B'].map(k => {
     const n = rev ? (k === 'A' ? r.ca : r.cb) : 0, win = rev && r.win.includes(k);
-    return `<div class="vcol ${rev ? (win ? 'win' : 'lose') : ''}"><div class="vl">${k}</div><div class="vt">${esc(k === 'A' ? d.q.a : d.q.b)}</div>
+    return `<div class="vcol ${rev ? (win ? 'win' : 'lose') : ''}"><div class="vl">${k}</div><div class="vt" style="--m:${lineLen(k === 'A' ? d.q.a : d.q.b)}">${esc(k === 'A' ? d.q.a : d.q.b)}</div>
       <div class="vbarw"><div class="vfill" data-h="${rev ? Math.round(n / tot * 100) : 0}"></div></div>
       <div class="vn">${rev ? `${n}명 (${Math.round(n / tot * 100)}%)` : '?'}</div></div>`;
   }).join('');
@@ -126,6 +127,7 @@ function render(d) {
   $('sImg').hidden = !isImg;
   $('sRules').hidden = d.phase !== 'intro'; $('stage').classList.toggle('is-intro', d.phase === 'intro');
   $('stage').classList.toggle('is-quiz', ['quiz', 'quizWait', 'quizReveal'].includes(d.phase));   // 초성 퀴즈: 글씨를 크게
+  $('stage').classList.toggle('is-vote', ['vote', 'voteWait', 'voteReveal'].includes(d.phase));   // 다수결: 글씨를 크게
   $('stage').classList.toggle('is-img', d.phase === 'img' || d.phase === 'imgWon');   // 이미지 문제: 사진만 크게
   $('stage').classList.toggle('is-imgrev', d.phase === 'imgReveal');                   // 정답 공개: 왼쪽 사진 + 오른쪽 정답·정답자
   $('sProg').textContent = d.q ? (d.practice ? `연습 문제 ${d.qn} (점수 없음)` : `${d.qn}/${d.qTotal}번째 문제`) : ''; $('sHint').textContent = d.q && d.q.hint ? '🏷️ ' + d.q.hint : ''; $('sWin').textContent = '';

@@ -63,7 +63,7 @@ li.hit{background:var(--y);outline:2px solid var(--p)}
 .stage #sProg{opacity:.85}
 .stage .pod,.stage .pod *{color:var(--ink)}
 /* 다수결 눈치 게임 */
-.vb{font-size:26px;padding:22px 14px;min-height:92px;white-space:normal;line-height:1.25;word-break:keep-all}
+.vb{font-size:26px;padding:22px 14px;min-height:92px;white-space:pre-line;line-height:1.25;word-break:keep-all}
 #vA{background:linear-gradient(180deg,#e45a63,#b42a35);color:#fff;box-shadow:0 5px 0 #6d1119,0 10px 16px rgba(0,0,0,.3);border-color:var(--y)}
 #vB{background:linear-gradient(180deg,#2f9a7b,#1a6a52);color:#fff;box-shadow:0 5px 0 #0f3f31,0 10px 16px rgba(0,0,0,.3);border-color:var(--y)}
 .vb.sel{outline:4px solid #fff;outline-offset:3px;transform:translateY(2px)}
