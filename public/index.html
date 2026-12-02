@@ -162,7 +162,7 @@ function startQ(d) {
 s.on('phase', d => {
   phase = d.phase; showPoster();
   if (d.locked) { $('rn').hidden = true; $('rnf').hidden = true; } else $('rn').hidden = false;   // 게임이 한 번 시작되면 이름 바꾸기를 숨겨요
-  $('ver').textContent = `화면 v18 · 서버 ${d.v || '?'}`;
+  $('ver').textContent = `화면 v19 · 서버 ${d.v || '?'}`;
   if (!joined) return show('join');
   if (d.phase === 'intro' && d.intro) {   // 게임 준비 화면: 이번 게임과 규칙
     show('intro'); const t = d.intro;

@@ -73,3 +73,27 @@ li.off{opacity:.5}
 #rfOut .fs{font-size:clamp(22px,2.6vw,34px);opacity:.8}
 #rankcard #rfOut,#rankcard #rfOut *{color:#1c1b2e}
 #rankcard li.hit{background:linear-gradient(180deg,#fff4cc,#f3c969);outline:3px solid #c8323c}
+
+/* ── 이미지 게임 큰 화면 ──
+   문제: 설명 없이 사진만 화면 가득 / 정답 공개: 왼쪽에 정답 사진, 오른쪽에 정답과 정답자 */
+.stage.is-img>*:not(#sImg):not(#sBig),.stage.is-imgrev>*:not(#sImg):not(#sBig):not(#sWin){display:none!important}
+.stage.is-img{position:relative;padding:10px}
+.stage.is-img #sImg{width:100%;height:min(78vh,820px);max-height:none;object-fit:contain;margin:0;border:0;box-shadow:none;background:transparent;border-radius:10px}
+.stage.is-img #sBig{position:absolute;left:50%;top:18px;transform:translateX(-50%);z-index:2;margin:0;font-size:clamp(26px,3.4vw,56px);letter-spacing:0;
+  padding:8px 26px;border-radius:99px;background:linear-gradient(180deg,#fff4cc,#f3c969);color:#1c1b2e!important;text-shadow:none;box-shadow:0 8px 30px rgba(0,0,0,.45);white-space:nowrap}
+.stage.is-img #sBig:empty{display:none}
+.stage.is-imgrev{display:grid!important;grid-template-columns:minmax(0,62%) minmax(0,1fr);grid-template-rows:1fr auto auto 1fr;column-gap:3%;align-items:center;padding:10px 3% 10px 10px}
+.stage.is-imgrev #sImg{grid-column:1;grid-row:1/5;width:100%;height:min(78vh,820px);max-height:none;object-fit:contain;object-position:left center;margin:0;border:0;box-shadow:none;background:transparent;border-radius:10px}
+.stage.is-imgrev #sBig,.stage.is-imgrev #sWin{grid-column:2;text-align:center;word-break:keep-all;margin:0}
+.stage.is-imgrev #sBig{grid-row:2;font-size:clamp(40px,5.6vw,120px);line-height:1.15;letter-spacing:0}
+.stage.is-imgrev #sBig::before{content:'정답';display:block;font-size:max(.32em,20px);letter-spacing:.2em;color:#f3c969;margin-bottom:.3em}
+.stage.is-imgrev #sWin{grid-row:3;margin-top:4vh;font-size:clamp(24px,3vw,60px);line-height:1.3}
+/* 빔프로젝터 화면(screen.html)용: 기본 글자 크기 규칙보다 우선하도록 #show 를 붙여요 */
+#show .stage.is-img,#show .stage.is-imgrev{padding:1.2vh}
+#show .stage.is-imgrev{padding-right:3vw}
+#show .stage.is-img #sImg,#show .stage.is-imgrev #sImg{height:calc(100vh - 6vh - 2.4vh - 8px);max-height:none}
+#show .stage.is-img #sBig{font-size:clamp(28px,3.4vw,64px)}
+#show .stage.is-imgrev #sBig{font-size:clamp(48px,6vw,140px)}
+#show .stage.is-imgrev #sWin{font-size:clamp(28px,3.2vw,72px)}
+.stage.is-imgrev #sWin{white-space:pre-line}
+.stage.is-imgrev #sWin::first-line{font-size:.62em;color:#f6ecd6}

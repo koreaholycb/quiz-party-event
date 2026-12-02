@@ -125,6 +125,8 @@ function render(d) {
   $('qt').hidden = d.phase !== 'quiz' && d.phase !== 'vote'; $('sVote').hidden = !isVote;
   $('sImg').hidden = !isImg;
   $('sRules').hidden = d.phase !== 'intro'; $('stage').classList.toggle('is-intro', d.phase === 'intro');
+  $('stage').classList.toggle('is-img', d.phase === 'img' || d.phase === 'imgWon');   // 이미지 문제: 사진만 크게
+  $('stage').classList.toggle('is-imgrev', d.phase === 'imgReveal');                   // 정답 공개: 왼쪽 사진 + 오른쪽 정답·정답자
   $('sProg').textContent = d.q ? (d.practice ? `연습 문제 ${d.qn} (점수 없음)` : `${d.qn}/${d.qTotal}번째 문제`) : ''; $('sHint').textContent = d.q && d.q.hint ? '🏷️ ' + d.q.hint : ''; $('sWin').textContent = '';
   if (d.phase === 'intro' && d.intro) {   // 게임 준비 화면: 이번 게임과 규칙
     const t = d.intro;
@@ -139,7 +141,7 @@ function render(d) {
   if (isImg) {
     if ($('sImg').dataset.u !== d.q.img) { $('sImg').dataset.u = d.q.img; $('sImg').src = d.q.img; }
     $('sBig').textContent = d.phase === 'imgReveal' ? d.q.answer : d.phase === 'imgWon' ? '🎉 정답자 등장!' : '';
-    if (d.phase === 'imgReveal' && !d.offline) $('sWin').textContent = d.winner ? '🥇 정답자: ' + d.winner : '정답자가 없었어요';
+    if (d.phase === 'imgReveal' && !d.offline) $('sWin').textContent = d.winner ? '🥇 정답자\n' + d.winner : '정답자가 없었어요';
     $('sNote').textContent = d.offline
       ? (d.phase === 'img' ? '정답을 말로 외쳐 주세요! (제한시간 없음)' : d.awards.length ? '🥇 득점: ' + d.awards.map(a => a.name).join(', ') : '정답이 공개됐어요')
       : d.phase === 'imgReveal' ? '' : d.phase === 'imgWon' ? '곧 정답을 공개해요' : '정답을 입력해 주세요! (제한시간 없음)';
