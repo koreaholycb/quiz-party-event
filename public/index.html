@@ -49,7 +49,7 @@ button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
 
 <section id="wait" hidden>
   <h1 id="who"></h1>
-  <p class="sub">곧 시작해요. 화면을 켜 두세요!</p>
+  <p class="sub" id="wsub" style="white-space:pre-line;word-break:keep-all">곧 시작해요. 화면을 켜 두세요!</p>
   <div class="card"><p id="wm" style="margin:0">관리자가 시작하면 문제가 나와요.</p></div>
   <button id="rn" type="button" style="background:#fff">이름 바꾸기</button>
   <form id="rnf" hidden><input id="rni" maxlength="8" placeholder="새 이름 (8자까지)" autocomplete="off"><button type="submit">저장</button></form>
@@ -163,7 +163,7 @@ s.on('phase', d => {
   else if (d.phase === 'vote' || d.phase === 'voteWait') startVote(d);
   else if (d.phase === 'img') startImg(d);
   else if (d.phase === 'imgWon') show('won');   // 정답자 본인에게도 알리지 않고 모두 같은 화면을 봐요
-  else if (['idle', 'gameEnd', 'finalRank'].includes(d.phase)) { show('wait'); $('wm').textContent = d.phase === 'idle' ? '관리자가 시작하면 문제가 나와요.' : d.phase === 'gameEnd' ? '게임 끝! 다음 게임을 기다려요 🙌' : '최종 순위는 큰 화면에서 확인해요'; }
+  else if (['idle', 'gameEnd', 'finalRank'].includes(d.phase)) { show('wait'); $('wsub').textContent = d.phase === 'finalRank' ? '2026년 고생 많으셨습니다.\n2027년에는 더 행복하세요!' : '곧 시작해요. 화면을 켜 두세요!'; $('wm').textContent = d.phase === 'idle' ? '관리자가 시작하면 문제가 나와요.' : d.phase === 'gameEnd' ? '게임 끝! 다음 게임을 기다려요 🙌' : '최종 순위는 큰 화면에서 확인해요'; }
   else if ($('res').hidden) show('wait');
 });
 s.on('kicked', () => { L.qp_id = id = Math.random().toString(36).slice(2) + Date.now().toString(36); delete L.qp_name; joined = false; $('nm').value = ''; $('err').textContent = '관리자가 참가 정보를 지웠어요. 다시 입장해 주세요.'; show('join'); });
