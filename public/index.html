@@ -53,7 +53,7 @@ button:active{transform:translate(3px,3px);box-shadow:0 0 0 var(--ink)}
   <div class="card"><p id="wm" style="margin:0">관리자가 시작하면 문제가 나와요.</p></div>
   <button id="rn" type="button" style="background:#fff">이름 바꾸기</button>
   <form id="rnf" hidden><input id="rni" maxlength="8" placeholder="새 이름 (8자까지)" autocomplete="off"><button type="submit">저장</button></form>
-  <img class="poster" alt="행사 포스터" hidden>
+  <img class="poster" id="wposter" alt="행사 포스터" hidden>
 </section>
 
 <section id="quiz" hidden>
@@ -106,11 +106,14 @@ let id = L.qp_id || (L.qp_id = Math.random().toString(36).slice(2) + Date.now().
 let joined = false, phase = 'idle', curQ = -1, done = false, cnt = 0, pend = 0, goal = 80;
 const show = x => ['join', 'wait', 'quiz', 'res', 'race', 'imgq', 'won', 'vote'].forEach(k => $(k).hidden = k !== x);
 $('nm').value = L.qp_name || '';
+// 대기 화면의 포스터는 "게임 시작 전(idle)"과 "게임 사이 쉬는 시간(gameEnd)"에만 보여요. 최종 순위 발표 중에는 숨겨요.
+let posterOK = false;
+const showPoster = () => { $('wposter').hidden = !(posterOK && ['idle', 'gameEnd'].includes(phase)); };
 // 행사 포스터: public 폴더에 poster.png (또는 .jpg · .jpeg · .webp) 를 올리면 입장 화면과 대기 화면에 보여요. 없으면 아무것도 안 보여요.
 (function poster(exts) {
   if (!exts.length) return;
   const t = new Image();
-  t.onload = () => document.querySelectorAll('.poster').forEach(el => { el.src = t.src; el.hidden = false; });
+  t.onload = () => { posterOK = true; document.querySelectorAll('.poster').forEach(el => el.src = t.src); $('join').querySelector('.poster').hidden = false; showPoster(); };
   t.onerror = () => poster(exts.slice(1));
   t.src = '/poster.' + exts[0];
 })(['png', 'jpg', 'jpeg', 'webp']);
@@ -147,7 +150,7 @@ function startQ(d) {
   if (!done) $('ans').focus();
 }
 s.on('phase', d => {
-  phase = d.phase; $('ver').textContent = `화면 v15 · 서버 ${d.v || '?'}`;
+  phase = d.phase; showPoster(); $('ver').textContent = `화면 v15 · 서버 ${d.v || '?'}`;
   if (!joined) return show('join');
   if (d.phase === 'quiz') startQ(d);
   else if (d.phase === 'raceCount') { show('race'); $('rc').textContent = '준비!'; $('tap').disabled = true; $('tap').textContent = '…'; }

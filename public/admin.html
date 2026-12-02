@@ -80,7 +80,7 @@ li.off{opacity:.5}
 </section>
 
 <section id="dash" hidden>
-  <div class="top"><h1>송년회 관리자</h1><span class="chip" id="ph"></span><span id="cn"></span><small id="ver" style="opacity:.6"></small></div>
+  <div class="top"><h1>송년의 밤 관리자</h1><span class="chip" id="ph"></span><span id="cn"></span><small id="ver" style="opacity:.6"></small></div>
 
   <div class="card">
     <div id="order" style="margin-bottom:10px"></div>
@@ -396,6 +396,6 @@ $('csv').onclick = () => {
   const rows = ['순위,이름,점수', ...last.board.map((p, i) => `${i + 1},"${p.name.replace(/"/g, '""')}",${p.score}`)];
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + rows.join('\n')], { type: 'text/csv' }));
-  a.download = '송년회_점수.csv'; a.click();
+  a.download = '송년의밤_점수.csv'; a.click();
 };
 </script></body></html>
