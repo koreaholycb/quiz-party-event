@@ -51,7 +51,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v21';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v22';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -59,12 +59,12 @@ const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순�
 const VS = VOTE_MAX ? VOTES.slice(0, VOTE_MAX) : VOTES;
 const QS = QUIZ_MAX ? CHO.slice(0, QUIZ_MAX) : CHO;
 const S = { phase: 'idle', players: {}, qi: 0, qn: 0, q: null, qStart: 0, correct: {}, winner: null, awards: [],
-  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0, started: false, find: 0, introG: null };   // introG: 준비 화면에 소개 중인 게임   // find: 최종 순위에서 찾아 보여줄 등수 (0이면 없음)   // started: 게임을 한 번이라도 시작했는지 (시작 후에는 이름 변경 불가)   // gi: 지금까지 시작한 게임 수
+  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0, started: false, find: 0, introG: null, lobbyDone: false };   // lobbyDone: 입장(QR) 화면을 마감했는지   // introG: 준비 화면에 소개 중인 게임   // find: 최종 순위에서 찾아 보여줄 등수 (0이면 없음)   // started: 게임을 한 번이라도 시작했는지 (시작 후에는 이름 변경 불가)   // gi: 지금까지 시작한 게임 수
 const norm = s => String(s).replace(/\s/g, '').toLowerCase();
 const shown = a => a.filter(x => !x.startsWith('~')).join(' / ');
 const list = () => Object.values(S.players);
 const ranked = () => list().sort((a, b) => b.score - a.score);
-const free = () => ['idle', 'gameEnd', 'finalRank'].includes(S.phase);
+const free = () => ['idle', 'ready', 'gameEnd', 'finalRank'].includes(S.phase);   // ready: 입장 완료 화면
 const top5 = () => list().filter(p => p.taps > 0).sort((a, b) => b.taps - a.taps).slice(0, 5);
 const VOTE_PH = ['vote', 'voteWait', 'voteReveal'];
 const IMG_PH = ['img', 'imgWon', 'imgReveal'];
@@ -101,7 +101,7 @@ function push(force) {
     raceRes: S.phase === 'raceEnd' ? S.raceRes : [],
     rankStep: S.rankStep,
     order: GAME_ORDER.map(g => GAME_NAMES[g]), orderKeys: GAME_ORDER, gi: S.gi, nextGame: S.gi < GAME_ORDER.length ? GAME_NAMES[GAME_ORDER[S.gi]] : null, finalGame: S.gi >= GAME_ORDER.length,
-    find: S.find, started: S.started, intro: introView(),
+    find: S.find, started: S.started, intro: introView(), lobbyDone: S.lobbyDone,
   };
   io.to('admin').emit('admin', d);
   // 빔프로젝터 화면에는 참가자 고유번호(id) 대신 가린 값을 보내요 (id를 알면 그 사람인 척 접속할 수 있어서)
@@ -284,7 +284,10 @@ function startNext() {   // 순서대로 다음 게임의 준비 화면. 더 이
 }
 function advance() {
   switch (S.phase) {
-    case 'idle': case 'gameEnd': return startNext();
+    case 'idle':   // 처음 대기(QR 입장) 화면 → 입장 완료 화면 → 첫 게임
+      if (!S.lobbyDone && !S.started && S.gi === 0) { S.lobbyDone = true; S.phase = 'ready'; io.emit('phase', phaseView()); return push(true); }
+      return startNext();
+    case 'ready': case 'gameEnd': return startNext();
     case 'intro': return startGame(S.introG);
     case 'quizWait': return revealQ();
     case 'quizReveal': return next();
@@ -389,9 +392,9 @@ io.on('connection', s => {
     const p = S.players[a.id]; if (p) p.score -= a.pts;
     S.awards.splice(i, 1); push(true);
   });
-  A('resetScores', () => { list().forEach(p => { p.score = 0; p.mark = 0; p.taps = 0; }); S.qn = 0; S.qi = 0; S.gi = 0; S.started = false; toIdle(); });
+  A('resetScores', () => { list().forEach(p => { p.score = 0; p.mark = 0; p.taps = 0; }); S.qn = 0; S.qi = 0; S.gi = 0; S.started = false; S.lobbyDone = false; toIdle(); });
   A('kick', id => { const p = S.players[id]; if (p) { p.sid && io.to(p.sid).emit('kicked'); delete S.players[id]; push(true); } });
-  A('resetAll', () => { list().forEach(p => p.sid && io.to(p.sid).emit('kicked')); S.players = {}; S.qn = 0; S.qi = 0; S.gi = 0; S.started = false; toIdle(); });
+  A('resetAll', () => { list().forEach(p => p.sid && io.to(p.sid).emit('kicked')); S.players = {}; S.qn = 0; S.qi = 0; S.gi = 0; S.started = false; S.lobbyDone = false; toIdle(); });
 });
 
 srv.listen(process.env.PORT || 3000, () => console.log('열렸어요 → http://localhost:' + (process.env.PORT || 3000)));

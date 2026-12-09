@@ -5,6 +5,19 @@ const $ = id => document.getElementById(id);
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const STAGE_HTML = `
   <div class="card stage" id="stage">
+    <div id="sLobby" hidden>
+      <div class="lb-qr"><div id="qrBox"></div><div class="lb-url" id="qrUrl"></div></div>
+      <div class="lb-info">
+        <div class="lb-title">2026 송년의 밤</div>
+        <ol class="lb-steps">
+          <li><b>휴대폰 카메라로</b><br>QR 코드를 찍고 접속해 주세요</li>
+          <li><b>성을 포함한 전체 이름</b>을<br>입력해 주세요 <span class="lb-eg">(예: 홍길동)</span></li>
+          <li>입장 후 화면을 켠 채로<br>잠시 기다려 주세요</li>
+        </ol>
+        <div class="lb-count" id="lbCount"></div>
+      </div>
+    </div>
+    <img id="sPoster" alt="" hidden>
     <div id="sProg"></div>
     <div id="sHint"></div>
     <img id="sImg" alt="" hidden>
@@ -119,13 +132,26 @@ function markFound(d) {   // 관리자가 등수를 고르면 그 사람을 크�
   if (el) { el.classList.add('hit'); if (findKey !== String(n)) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   findKey = String(n);
 }
+let qrFor = '';
+function drawQR() {   // 참가자 접속 주소(이 서버의 첫 화면)를 QR 코드로 그려요
+  const url = location.origin + '/';
+  if (qrFor === url || typeof qrcode !== 'function') return;
+  qrFor = url;
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  $('qrBox').innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  $('qrUrl').textContent = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+}
 function render(d) {
   last = d;
   const isRank = d.phase === 'finalRank', isImg = ['img', 'imgWon', 'imgReveal'].includes(d.phase), isVote = ['vote', 'voteWait', 'voteReveal'].includes(d.phase);
   $('stage').hidden = isRank; $('rankcard').hidden = !isRank;
   $('qt').hidden = d.phase !== 'quiz' && d.phase !== 'vote'; $('sVote').hidden = !isVote;
   $('sImg').hidden = !isImg;
-  $('sRules').hidden = d.phase !== 'intro'; $('stage').classList.toggle('is-intro', d.phase === 'intro');
+  $('sRules').hidden = d.phase !== 'intro';
+  const lobby = d.phase === 'idle' && !d.lobbyDone, ready = d.phase === 'ready';
+  $('sLobby').hidden = !lobby; $('stage').classList.toggle('is-lobby', lobby); $('stage').classList.toggle('is-ready', ready);
+  if (lobby) { drawQR(); $('lbCount').textContent = `지금 ${d.total}명 입장했어요`; }
+  $('sPoster').hidden = !ready; if (ready && !$('sPoster').src) $('sPoster').src = '/poster.jpg'; $('stage').classList.toggle('is-intro', d.phase === 'intro');
   $('stage').classList.toggle('is-quiz', ['quiz', 'quizWait', 'quizReveal'].includes(d.phase));   // 초성 퀴즈: 글씨를 크게
   $('stage').classList.toggle('is-vote', ['vote', 'voteWait', 'voteReveal'].includes(d.phase));   // 다수결: 글씨를 크게
   $('stage').classList.toggle('is-img', d.phase === 'img' || d.phase === 'imgWon');   // 이미지 문제: 사진만 크게
@@ -137,6 +163,7 @@ function render(d) {
     const k = t.key + t.rules.join('|');
     if ($('sRules').dataset.k !== k) { $('sRules').dataset.k = k; $('sRules').innerHTML = t.rules.map(r => `<li>${esc(r)}</li>`).join(''); }
   }
+  if (ready) { $('sHint').textContent = '입장 완료!'; $('sBig').textContent = `${d.total}명이 함께해요`; $('sNote').textContent = '잠시 후 첫 번째 게임을 시작합니다'; }
   if (d.phase === 'idle') { $('sBig').textContent = '송년의 밤'; $('sNote').textContent = d.nextGame ? `곧 시작해요! 첫 게임: ${d.nextGame}` : '곧 시작해요!'; }
   if (['quiz', 'quizWait', 'quizReveal'].includes(d.phase)) $('sBig').style.setProperty('--n', Math.max([...(d.phase === 'quizReveal' ? d.q.answer : d.q.q)].length, 2));   // 글자 수에 맞춰 화면 폭을 넘지 않게
   if (d.phase === 'quiz') { $('sBig').textContent = d.q.q; $('sNote').textContent = '정답을 입력해 주세요!'; }

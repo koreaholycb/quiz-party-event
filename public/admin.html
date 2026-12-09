@@ -127,6 +127,7 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
 
 </main>
 <script src="/socket.io/socket.io.js"></script>
+<script src="/vendor/qrcode.js"></script>
 <script src="/stage.js"></script>
 <script>
 const $ = id => document.getElementById(id), s = io();
@@ -134,8 +135,8 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const NAMES = { idle: '대기 중', quiz: '초성 퀴즈 진행 중', quizWait: '시간 종료 · 정답 확인 대기', quizReveal: '정답 공개',
   img: '이미지 퀴즈 진행 중', imgWon: '이미지 퀴즈 · 정답자 나옴', imgReveal: '이미지 퀴즈 정답 공개',
   vote: '다수결 눈치 게임 진행 중', voteWait: '시간 종료 · 결과 공개 대기', voteReveal: '다수결 결과 공개',
-  intro: '게임 준비 화면 (규칙 안내)', raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', gameEnd: '쉬는 시간', finalRank: '최종 순위 발표' };
-const PAGE_V = 'v21';
+  intro: '게임 준비 화면 (규칙 안내)', raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', ready: '입장 완료 화면', gameEnd: '쉬는 시간', finalRank: '최종 순위 발표' };
+const PAGE_V = 'v22';
 let pw = sessionStorage.getItem('pw') || '', last = null, awardOpen = false;
 Stage.mount($('preview'));
 
@@ -152,11 +153,13 @@ $('pw').onkeydown = e => { if (e.key === 'Enter') $('ok').click(); };
 $('out').onclick = () => { sessionStorage.removeItem('pw'); location.reload(); };
 $('openScreen').onclick = () => window.open('/screen.html', 'qp_screen');
 
-const inGame = d => !['idle', 'gameEnd', 'finalRank'].includes(d.phase);
+const inGame = d => !['idle', 'ready', 'gameEnd', 'finalRank'].includes(d.phase);
 function goState(d) {   // 진행 버튼의 이름과 눌러도 되는지
   const fin = d.finalGame, last = d.lastQ ? (fin ? '최종 순위 발표 🏆' : '게임 종료 ▶') : null;
   switch (d.phase) {
-    case 'idle': return [d.nextGame ? `${d.nextGame} 규칙 안내 ▶` : '최종 순위 발표 🏆', false];
+    case 'idle': if (!d.lobbyDone && !d.started && d.gi === 0) return ['입장 마감 → 입장 완료 화면 ▶', false];
+      return [d.nextGame ? `${d.nextGame} 규칙 안내 ▶` : '최종 순위 발표 🏆', false];
+    case 'ready': return [d.nextGame ? `${d.nextGame} 규칙 안내 ▶` : '최종 순위 발표 🏆', false];
     case 'gameEnd': return [d.nextGame ? `다음 게임: ${d.nextGame} 규칙 안내 ▶` : '최종 순위 발표 🏆', false];
     case 'intro': return [`${d.intro ? d.intro.name : '게임'} 시작 ▶`, false];
     case 'quiz': return ['문제 진행 중… (시간이 끝나면 눌러요)', true];
@@ -175,7 +178,8 @@ function goState(d) {   // 진행 버튼의 이름과 눌러도 되는지
 }
 function nowText(d) {   // 지금 무슨 일이 일어나고 있는지 한 줄로
   const g = inGame(d) ? d.order[d.gi - 1] : null, qn = d.q ? (d.practice ? ' · 연습 문제' : ` · ${d.qn}/${d.qTotal}번 문제`) : '';
-  if (d.phase === 'idle') return d.started ? '⏸ 대기 중' : `⏳ 시작 전 · 참가자 ${d.online}명 접속`;
+  if (d.phase === 'idle') return d.started || d.lobbyDone ? '⏸ 대기 중' : `📱 입장 받는 중 · 지금 ${d.total}명 입장`;
+  if (d.phase === 'ready') return `🎉 입장 완료 화면 · 총 ${d.total}명`;
   if (d.phase === 'gameEnd') return d.nextGame ? `☕ 쉬는 시간 · 다음 게임: ${d.nextGame}` : '☕ 모든 게임 끝 · 최종 순위 발표만 남았어요';
   if (d.phase === 'finalRank') return '🏆 최종 순위 발표 중';
   return `🎮 ${g || ''}${qn} · ${NAMES[d.phase] || d.phase}`;
