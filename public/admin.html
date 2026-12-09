@@ -55,6 +55,12 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
 
 
 
+  <div class="card" id="restoreCard" hidden>
+    <b style="font-size:20px">⚠ 서버가 다시 켜지면서 점수가 사라진 것 같아요</b>
+    <p id="restoreTxt" style="margin:6px 0 10px"></p>
+    <div class="row"><button id="restoreGo">점수 복구하기</button><button id="restoreNo" class="g">복구하지 않기</button></div>
+  </div>
+
   <div class="cols">
     <div>
   <div class="card" id="ctl">
@@ -136,7 +142,7 @@ const NAMES = { idle: '대기 중', quiz: '초성 퀴즈 진행 중', quizWait: 
   img: '이미지 퀴즈 진행 중', imgWon: '이미지 퀴즈 · 정답자 나옴', imgReveal: '이미지 퀴즈 정답 공개',
   vote: '다수결 눈치 게임 진행 중', voteWait: '시간 종료 · 결과 공개 대기', voteReveal: '다수결 결과 공개',
   intro: '게임 준비 화면 (규칙 안내)', raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', ready: '입장 완료 화면', gameEnd: '쉬는 시간', finalRank: '최종 순위 발표' };
-const PAGE_V = 'v22';
+const PAGE_V = 'v23';
 let pw = sessionStorage.getItem('pw') || '', last = null, awardOpen = false;
 Stage.mount($('preview'));
 
@@ -199,8 +205,28 @@ function renderMine(d) {   // 관리자 화면 오른쪽: 실시간 점수 상�
     + (d.board.length > 10 ? `<p class="mut">외 ${d.board.length - 10}명</p>` : '') : '<p class="mut">아직 참가자가 없어요</p>';
 }
 
+// ── 점수 백업: 이 관리자 브라우저에도 참가자 점수를 계속 저장해 둬요. 서버가 다시 켜져 점수가 사라지면 복구 버튼이 나와요 ──
+const BK = 'qp_backup';
+const bkGet = () => { try { return JSON.parse(localStorage.getItem(BK) || 'null'); } catch (e) { return null; } };
+const bkSet = v => { try { v ? localStorage.setItem(BK, JSON.stringify(v)) : localStorage.removeItem(BK); } catch (e) {} };
+let restoreOff = false;
+function backup(d) {
+  const bk = bkGet(), sum = a => a.reduce((n, p) => n + Math.abs(p.score), 0);
+  const offer = !!bk && !restoreOff && bk.boot !== d.boot && !d.started && (bk.started || sum(bk.players) > 0)
+    && sum(d.board) < sum(bk.players) && Date.now() - bk.at < 24 * 3600e3;
+  $('restoreCard').hidden = !offer;
+  if (offer) { $('restoreTxt').textContent = `이 브라우저에 ${new Date(bk.at).toLocaleTimeString('ko-KR')} 기준 점수가 남아 있어요 (참가자 ${bk.players.length}명). 복구하면 점수와 게임 진행 순서가 그대로 돌아오고, 참가자들은 다시 접속만 하면 돼요.`; return; }
+  if (d.board.length) bkSet({ boot: d.boot, at: Date.now(), gi: d.gi, started: d.started, lobbyDone: d.lobbyDone, players: d.board.map(p => ({ id: p.id, name: p.name, score: p.score })) });
+}
+$('restoreGo').onclick = () => {
+  const bk = bkGet(); if (!bk) return;
+  s.emit('restore', bk, r => { if (r && r.ok) { restoreOff = true; $('restoreCard').hidden = true; alert(`${r.n}명의 점수를 복구했어요.`); } });
+};
+$('restoreNo').onclick = () => { if (confirm('저장된 점수를 복구하지 않을까요? (이후 새 점수로 백업이 바뀌어요)')) { restoreOff = true; $('restoreCard').hidden = true; } };
+
 s.on('admin', d => {
   last = d;
+  backup(d);
   Stage.render(d);
   const isImg = ['img', 'imgWon', 'imgReveal'].includes(d.phase), isRank = d.phase === 'finalRank';
   $('imgWarn').textContent = d.imgTodo && d.imgTodo.length ? `⚠ 이미지 게임: 아직 진짜 사진이 없는 곳 ${d.imgTodo.length}군데 (${d.imgTodo.slice(0, 6).join(', ')}${d.imgTodo.length > 6 ? ' …' : ''})` : '이미지 게임: 모든 문제에 사진이 있어요 ✅';
@@ -271,8 +297,8 @@ $('aq').onkeydown = e => {
 $('ares').onclick = e => { const id = e.target.dataset && e.target.dataset.a; if (id) give(id); };
 $('alog').onclick = e => { const i = e.target.dataset && e.target.dataset.u; if (i !== undefined && i !== '') s.emit('unaward', Number(i)); };
 $('tg').onclick = () => { const h = $('live').hidden = !$('live').hidden; $('tg').textContent = h ? '참가자 관리 보기' : '참가자 관리 닫기'; if (!h) s.emit('auth', pw, () => {}); };
-$('rsc').onclick = () => { if (confirm('모든 참가자의 점수를 0점으로 되돌릴까요?')) s.emit('resetScores'); };
-$('rall').onclick = () => { if (confirm('참가자를 모두 지우고 처음 상태로 돌릴까요? 되돌릴 수 없어요.')) s.emit('resetAll'); };
+$('rsc').onclick = () => { if (confirm('모든 참가자의 점수를 0점으로 되돌릴까요?')) { bkSet(null); s.emit('resetScores'); } };
+$('rall').onclick = () => { if (confirm('참가자를 모두 지우고 처음 상태로 돌릴까요? 되돌릴 수 없어요.')) { bkSet(null); s.emit('resetAll'); } };
 $('bd').onclick = e => { const id = e.target.dataset && e.target.dataset.id; if (id && confirm(`"${e.target.dataset.n}" 참가자를 삭제할까요?`)) s.emit('kick', id); };
 $('csv').onclick = () => {
   if (!last) return;

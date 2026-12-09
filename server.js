@@ -51,7 +51,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v22';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v23';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -101,7 +101,7 @@ function push(force) {
     raceRes: S.phase === 'raceEnd' ? S.raceRes : [],
     rankStep: S.rankStep,
     order: GAME_ORDER.map(g => GAME_NAMES[g]), orderKeys: GAME_ORDER, gi: S.gi, nextGame: S.gi < GAME_ORDER.length ? GAME_NAMES[GAME_ORDER[S.gi]] : null, finalGame: S.gi >= GAME_ORDER.length,
-    find: S.find, started: S.started, intro: introView(), lobbyDone: S.lobbyDone,
+    find: S.find, started: S.started, intro: introView(), lobbyDone: S.lobbyDone, boot: BOOT,
   };
   io.to('admin').emit('admin', d);
   // 빔프로젝터 화면에는 참가자 고유번호(id) 대신 가린 값을 보내요 (id를 알면 그 사람인 척 접속할 수 있어서)
@@ -109,6 +109,47 @@ function push(force) {
 }
 const mask = id => crypto.createHash('sha256').update('screen:' + id).digest('hex').slice(0, 12);
 setInterval(() => push(true), 1000);
+
+// ── 점수 자동 저장 ──
+// 참가자(고유번호·이름·점수)와 게임 진행 상황을 3초마다 파일로 저장하고, 서버가 다시 켜지면 불러와요.
+// 저장 위치: 환경변수 DATA_DIR 폴더(예: Render 디스크) / 없으면 이 프로젝트의 data 폴더
+// (Render 무료 요금제는 재시작하면 파일도 지워질 수 있어서, 관리자 화면에도 백업을 따로 저장해 두고 복구 버튼을 보여줘요)
+const BOOT = Date.now();   // 서버가 켜진 시각: 관리자 화면이 "서버가 다시 켜졌는지" 알아보는 데 써요
+const DATA_FILE = path.join(process.env.DATA_DIR || path.join(__dirname, 'data'), 'state.json');
+const snapshot = () => ({ v: 1, at: Date.now(), gi: S.gi, started: S.started, lobbyDone: S.lobbyDone,
+  players: list().map(p => ({ id: p.id, name: p.name, score: p.score })) });
+function applySnapshot(d, merge) {   // merge: 이미 접속한 사람은 점수를 더 큰 쪽으로 맞춰요
+  if (!d || !Array.isArray(d.players) || d.players.length > 2000) return 0;
+  let n = 0;
+  for (const x of d.players) {
+    const id = String(x && x.id || '').slice(0, 40), name = String(x && x.name || '').trim().slice(0, 8), score = Math.round(Number(x && x.score));
+    if (!id || !name || !Number.isFinite(score) || Math.abs(score) > 1e6) continue;
+    const p = S.players[id];
+    if (p) { if (merge) p.score = Math.max(p.score, score); else { p.name = name; p.score = score; } }
+    else S.players[id] = { id, name, score, mark: score, taps: 0, last: 0, sid: null };
+    n++;
+  }
+  const gi = Math.floor(Number(d.gi));
+  if (Number.isFinite(gi) && gi >= 0 && gi <= GAME_ORDER.length && gi >= S.gi) S.gi = gi;   // 끝난 게임 다음부터 이어가요
+  if (d.started) S.started = true;
+  if (d.lobbyDone || d.started) S.lobbyDone = true;
+  if (free() && S.started && S.gi > 0) S.phase = 'gameEnd';   // 쉬는 화면에서 다음 게임을 기다려요
+  return n;
+}
+try {
+  const d = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+  console.log(`저장된 점수를 불러왔어요: ${applySnapshot(d, false)}명 (${new Date(d.at).toLocaleString('ko-KR')} 기준)`);
+} catch (e) { if (e.code !== 'ENOENT') console.log('저장 파일을 읽지 못했어요:', e.message); }
+let savedJSON = '';
+setInterval(() => {
+  const s = snapshot(), j = JSON.stringify({ ...s, at: 0 });
+  if (j === savedJSON) return;   // 바뀐 게 없으면 저장하지 않아요
+  try {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+    fs.writeFileSync(DATA_FILE + '.tmp', JSON.stringify(s)); fs.renameSync(DATA_FILE + '.tmp', DATA_FILE);
+    savedJSON = j;
+  } catch (e) { console.log('점수 저장 실패:', e.message); }
+}, 3000);
 
 // ── 초성 게임: questions.js 위에서 아래 순서대로 출제 ──
 function startQuiz() {
@@ -394,6 +435,12 @@ io.on('connection', s => {
   });
   A('resetScores', () => { list().forEach(p => { p.score = 0; p.mark = 0; p.taps = 0; }); S.qn = 0; S.qi = 0; S.gi = 0; S.started = false; S.lobbyDone = false; toIdle(); });
   A('kick', id => { const p = S.players[id]; if (p) { p.sid && io.to(p.sid).emit('kicked'); delete S.players[id]; push(true); } });
+  A('restore', (d, cb) => {   // 관리자 화면에 남아 있던 백업으로 점수 복구 (서버가 다시 켜져 점수가 사라졌을 때)
+    const n = applySnapshot(d, true);
+    if (S.phase === 'idle' && S.started && S.gi > 0) S.phase = 'gameEnd';
+    io.emit('phase', phaseView()); push(true);
+    if (typeof cb === 'function') cb({ ok: 1, n });
+  });
   A('resetAll', () => { list().forEach(p => p.sid && io.to(p.sid).emit('kicked')); S.players = {}; S.qn = 0; S.qi = 0; S.gi = 0; S.started = false; S.lobbyDone = false; toIdle(); });
 });
 

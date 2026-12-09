@@ -1,0 +1,4 @@
+node_modules/
+package-lock.json
+# 점수 자동 저장 파일 (서버가 만들어요)
+data/
