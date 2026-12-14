@@ -8,7 +8,7 @@ const STAGE_HTML = `
     <div id="sLobby" hidden>
       <div class="lb-qr"><div id="qrBox"></div><div class="lb-url" id="qrUrl"></div></div>
       <div class="lb-info">
-        <img class="lb-logo" src="/brand/hi-arcade-logo-web.png" alt="2026 제1회 HI 오락실">
+        <img class="lb-logo" src="/brand/hi-arcade-logo-dark-web.webp" alt="2026 제1회 HI 오락실">
         <ol class="lb-steps">
           <li><b>휴대폰 카메라로</b><br>QR 코드를 찍고 접속해 주세요</li>
           <li><b>성을 포함한 전체 이름</b>을<br>입력해 주세요 <span class="lb-eg">(예: 홍길동)</span></li>
@@ -164,7 +164,7 @@ function render(d) {
     if ($('sRules').dataset.k !== k) { $('sRules').dataset.k = k; $('sRules').innerHTML = t.rules.map(r => `<li>${esc(r)}</li>`).join(''); }
   }
   if (ready) { $('sHint').textContent = '입장 완료!'; $('sBig').textContent = `${d.total}명이 함께해요`; $('sNote').textContent = '잠시 후 첫 번째 게임을 시작합니다'; }
-  if (d.phase === 'idle') { $('sBig').innerHTML = '<img class="big-logo" src="/brand/hi-arcade-logo-web.png" alt="2026 제1회 HI 오락실">'; $('sNote').textContent = d.nextGame ? `곧 시작해요! 첫 게임: ${d.nextGame}` : '곧 시작해요!'; }
+  if (d.phase === 'idle') { $('sBig').innerHTML = '<img class="big-logo" src="/brand/hi-arcade-logo-dark-web.webp" alt="2026 제1회 HI 오락실">'; $('sNote').textContent = d.nextGame ? `곧 시작해요! 첫 게임: ${d.nextGame}` : '곧 시작해요!'; }
   if (['quiz', 'quizWait', 'quizReveal'].includes(d.phase)) $('sBig').style.setProperty('--n', Math.max([...(d.phase === 'quizReveal' ? d.q.answer : d.q.q)].length, 2));   // 글자 수에 맞춰 화면 폭을 넘지 않게
   if (d.phase === 'quiz') { $('sBig').textContent = d.q.q; $('sNote').textContent = '정답을 입력해 주세요!'; }
   if (d.phase === 'quizWait') { $('sBig').textContent = d.q.q; $('sNote').textContent = '시간 종료! 곧 정답을 공개해요'; }
