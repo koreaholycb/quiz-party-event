@@ -155,3 +155,8 @@ li.off{opacity:.5}
 #show .stage.is-ready #sPoster{height:calc(100vh - 6vh - 8vh)}
 #show .stage.is-ready #sBig{font-size:clamp(48px,6vw,130px)}
 #show .stage.is-ready #sNote{font-size:clamp(24px,2.6vw,52px)}
+
+/* 로고 이미지: QR 입장 화면 / 대기 화면 */
+.lb-logo{display:block;width:100%;max-width:760px;height:auto;margin:0 0 3vh;filter:drop-shadow(0 12px 30px rgba(0,0,0,.45))}
+#sBig .big-logo{display:block;width:min(80%,900px);height:auto;margin:0 auto;filter:drop-shadow(0 14px 36px rgba(0,0,0,.5))}
+#show #sBig .big-logo{width:min(70vw,58vh * 2.67)}

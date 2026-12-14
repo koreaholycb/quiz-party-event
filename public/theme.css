@@ -196,3 +196,7 @@ button.g{background:linear-gradient(180deg,#fff,#f4ecda)}
 #show .stage.is-intro #sBig{font-size:clamp(48px,6.2vw,120px)}
 /* 게임 이름 'HI 오락실'의 HI는 HI FUNDING 빨강 */
 .hi-red{color:#ec2127!important;-webkit-text-fill-color:#ec2127;background:none}
+/* 로고 이미지 (2026 제1회 HI 오락실) */
+h1.logo-h{background:none;filter:none;animation:none;margin:0 0 10px}
+h1.logo-h::after{content:none}
+h1.logo-h img{display:block;width:100%;max-width:440px;height:auto;margin:0 auto;filter:drop-shadow(0 10px 24px rgba(0,0,0,.45))}
