@@ -194,3 +194,5 @@ button.g{background:linear-gradient(180deg,#fff,#f4ecda)}
 #show .stage .intro-rules li::before{width:clamp(32px,3vw,56px);height:clamp(32px,3vw,56px);font-size:clamp(18px,1.6vw,30px);left:1.6vw}
 .stage.is-intro #sBig{font-size:clamp(36px,5vw,64px);white-space:nowrap}
 #show .stage.is-intro #sBig{font-size:clamp(48px,6.2vw,120px)}
+/* 게임 이름 'HI 오락실'의 HI는 HI FUNDING 빨강 */
+.hi-red{color:#ec2127!important;-webkit-text-fill-color:#ec2127;background:none}
