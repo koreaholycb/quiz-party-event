@@ -15,9 +15,9 @@ module.exports.IMGS = [
   { img: 'q02', answerImg: 'q02-1', a: ['김유정'] },     // 인물
   { img: 'q03', answerImg: 'q03-1', a: ['안세영'] },     // 인물
   { img: 'q04', answerImg: 'q04-1', a: ['김연아'] },     // 인물
-  { img: 'q05', answerImg: 'q05-1', a: ['아이언맨'] },   // 영화
-  { img: 'q06', answerImg: 'q06-1', a: ['아바타'] },     // 영화
-  { img: 'q07', answerImg: 'q07-1', a: ['라라랜드'] },   // 영화
+  { img: 'q05', answerImg: 'q05-1', a: ['타이타닉', '~titanic'] },   // 영화
+  { img: 'q06', answerImg: 'q06-1', a: ['파묘'] },     // 영화
+  { img: 'q07', answerImg: 'q07-1', a: ['인터스텔라', '~interstellar'] },   // 영화
   { img: 'q08', answerImg: 'q08-1', a: ['새우깡'] },     // 과자
   { img: 'q09', answerImg: 'q09-1', a: ['고래밥'] },     // 과자
   { img: 'q10', answerImg: 'q10-1', a: ['홈런볼'] },     // 과자
