@@ -169,3 +169,44 @@ li.off{opacity:.5}
 #show .stage.is-imgcat #sHint{font-size:clamp(36px,4vw,80px)}
 #show .stage.is-imgcat #sBig{font-size:clamp(90px,13vw,260px);margin:2vh 0}
 #show .stage.is-imgcat #sNote{font-size:clamp(30px,3.4vw,68px)}
+
+/* ── 달리기: 사람처럼 뛰는 동작 + 육상 트랙 ── */
+.runner{--dur:.5s}
+.runner svg{width:auto}
+.runner .th,.runner .l1,.runner .l2{transform-origin:30px 47px}
+.runner .sh{transform-origin:30px 64px}
+.runner .ua{transform-origin:35px 25px}
+.runner .fa{transform-origin:35px 37px}
+/* 서 있을 때 자세 */
+.runner .l1{transform:rotate(-14deg)}.runner .l2{transform:rotate(16deg)}
+.runner .l1 .sh,.runner .l2 .sh{transform:rotate(14deg)}
+.runner .a1{transform:rotate(22deg)}.runner .a2{transform:rotate(-26deg)}
+.runner .fa{transform:rotate(-80deg)}
+/* 달릴 때: 다리(허벅지·정강이), 팔(위팔·아래팔), 몸이 위아래로 */
+.runner.run .th{animation:rThigh var(--dur) ease-in-out infinite}
+.runner.run .sh{animation:rShin var(--dur) linear infinite}
+.runner.run .ua{animation:rArm var(--dur) ease-in-out infinite}
+.runner.run .fa{animation:rFore var(--dur) ease-in-out infinite}
+.runner.run .l2,.runner.run .l2 .sh,.runner.run .a1,.runner.run .a1 .fa{animation-delay:calc(var(--dur) * -.5)}
+.runner.run .rb{animation:rBob calc(var(--dur) / 2) ease-in-out infinite alternate}
+.runner.run svg{animation:none}
+@keyframes rThigh{0%{transform:rotate(-44deg)}50%{transform:rotate(36deg)}100%{transform:rotate(-44deg)}}
+@keyframes rShin{0%{transform:rotate(14deg)}15%{transform:rotate(8deg)}45%{transform:rotate(28deg)}62%{transform:rotate(108deg)}85%{transform:rotate(72deg)}100%{transform:rotate(14deg)}}
+@keyframes rArm{0%{transform:rotate(48deg)}50%{transform:rotate(-52deg)}100%{transform:rotate(48deg)}}
+@keyframes rFore{0%{transform:rotate(-62deg)}50%{transform:rotate(-112deg)}100%{transform:rotate(-62deg)}}
+@keyframes rBob{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+/* 육상 트랙: 붉은 우레탄 바닥 + 흰 레인 선(고정) + 흘러가는 거리 표시 */
+#lanes .lane .t{border:2px solid rgba(255,255,255,.85);border-radius:10px;background-color:#b8452c;
+  background-image:
+    linear-gradient(90deg,transparent 0 136px,rgba(255,255,255,.8) 136px 140px),
+    linear-gradient(180deg,rgba(255,255,255,.95) 0 4px,transparent 4px calc(100% - 6px),rgba(255,255,255,.95) calc(100% - 6px)),
+    repeating-linear-gradient(90deg,rgba(0,0,0,.06) 0 3px,transparent 3px 11px),
+    linear-gradient(180deg,#cf5a3f,#a83c25);
+  background-size:140px 12px,100% 100%,100% 100%,100% 100%;
+  background-repeat:repeat-x,no-repeat,repeat,no-repeat;
+  box-shadow:inset 0 0 0 3px rgba(0,0,0,.08),0 4px 10px rgba(0,0,0,.25)}
+#lanes .lane .r{bottom:5px}
+#lanes .lane:nth-child(odd) .t{background-color:#c04a30}
+@media(prefers-reduced-motion:reduce){.runner.run *,.runner.run .rb{animation:none!important}}
+#lanes .lane .t{background-position-y:calc(100% - 6px),0,0,0}
+#show #lanes{--rh:min(10vh,100px)}

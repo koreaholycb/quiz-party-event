@@ -41,15 +41,21 @@ const STAGE_HTML = `
 const medal = i => ['🥇', '🥈', '🥉'][i] || i + 1;
 const COLORS = ['#ff5d5d', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#14b8a6', '#ec4899', '#84cc16', '#06b6d4', '#f97316', '#6366f1', '#eab308'];
 const colorOf = id => COLORS[[...String(id)].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
-const runner = c => `<svg viewBox="0 0 44 66" aria-hidden="true">
-<g class="a2"><path d="M22 24 L33 36" stroke="#12122b" stroke-width="5" stroke-linecap="round" fill="none"/></g>
-<g class="l2"><path d="M22 40 L30 62" stroke="#12122b" stroke-width="6" stroke-linecap="round" fill="none"/></g>
-<path d="M22 20 L22 40" stroke="#12122b" stroke-width="14" stroke-linecap="round" fill="none"/>
-<path d="M22 20 L22 40" stroke="${c}" stroke-width="9" stroke-linecap="round" fill="none"/>
-<g class="l1"><path d="M22 40 L14 62" stroke="#12122b" stroke-width="6" stroke-linecap="round" fill="none"/></g>
-<g class="a1"><path d="M22 24 L11 36" stroke="#12122b" stroke-width="5" stroke-linecap="round" fill="none"/></g>
-<circle cx="22" cy="10" r="9" fill="#ffd9b0" stroke="#12122b" stroke-width="2.5"/>
-<circle cx="25.5" cy="9" r="1.5" fill="#12122b"/></svg>`;
+// 달리는 사람: 앞으로 기운 몸, 무릎·팔꿈치가 굽는 다리와 팔. 반대쪽 팔다리가 엇갈려 움직여요 (애니메이션은 stage.css)
+const runner = c => `<svg viewBox="0 0 64 84" aria-hidden="true">
+<g class="rb">
+ <g class="ua a2"><path d="M35 25 L35 37" stroke="#9b6a4a" stroke-width="5.5" stroke-linecap="round"/><g class="fa"><path d="M35 37 L35 47" stroke="#9b6a4a" stroke-width="5" stroke-linecap="round"/></g></g>
+ <g class="th l2"><path d="M30 47 L30 64" stroke="#14213d" stroke-width="7.5" stroke-linecap="round"/><g class="sh"><path d="M30 64 L30 79" stroke="#c9875f" stroke-width="5.5" stroke-linecap="round"/><path d="M28 80 h9" stroke="#14213d" stroke-width="5" stroke-linecap="round"/></g></g>
+ <path d="M30 47 L35 25" stroke="#12122b" stroke-width="15" stroke-linecap="round"/>
+ <path d="M30 47 L35 25" stroke="${c}" stroke-width="11" stroke-linecap="round"/>
+ <rect x="28.5" y="31" width="7" height="6" rx="1" fill="#fff" transform="rotate(13 32 34)"/>
+ <path d="M26.5 45 h8 l-1 6 h-7z" fill="#14213d"/>
+ <g class="th l1"><path d="M30 47 L30 64" stroke="#1b2b4f" stroke-width="7.5" stroke-linecap="round"/><g class="sh"><path d="M30 64 L30 79" stroke="#e0a27a" stroke-width="5.5" stroke-linecap="round"/><path d="M28 80 h9" stroke="#ec2127" stroke-width="5" stroke-linecap="round"/></g></g>
+ <circle cx="38" cy="13" r="8.5" fill="#f0b98d" stroke="#12122b" stroke-width="2"/>
+ <path d="M29.5 12 a8.5 8.5 0 0 1 17 -1.5 c-4 -1 -8 1 -10 0 c-2 -1 -5 1 -7 1.5z" fill="#2b1d14"/>
+ <circle cx="42" cy="13.5" r="1.3" fill="#12122b"/>
+ <g class="ua a1"><path d="M35 25 L35 37" stroke="#e0a27a" stroke-width="5.5" stroke-linecap="round"/><g class="fa"><path d="M35 37 L35 47" stroke="#e0a27a" stroke-width="5" stroke-linecap="round"/></g></g>
+</g></svg>`;
 const laneEls = {}, LANE = {};
 function clearLanes() { for (const id of Object.keys(laneEls)) { laneEls[id].remove(); delete laneEls[id]; delete LANE[id]; } }
 
@@ -108,14 +114,17 @@ function drawVote(d) {   // A/B 두 칸. 공개 전에는 몇 명이 골랐는�
   requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('#sVote .vfill').forEach(e => e.style.height = e.dataset.h + '%')));
 }
 let lastFrame = performance.now();
+const TRACK_TILE = 140;   // 트랙 거리 표시 간격(px): stage.css 와 같아야 해요
 function frame(t) {
   const dt = Math.min((t - lastFrame) / 1000, 0.1); lastFrame = t;
   for (const id in LANE) {
     const L = LANE[id], el = laneEls[id]; if (!el) continue;
     L.speed += (L.target - L.speed) * Math.min(dt * 3, 1);
-    L.x = (L.x + L.speed * 45 * dt) % 76;
-    el.querySelector('.t').style.backgroundPosition = `${-L.x}px 0, 0 0`;
-    el.querySelector('.r').classList.toggle('run', L.speed > 0.4);
+    L.x = (L.x + L.speed * 45 * dt) % TRACK_TILE;
+    el.querySelector('.t').style.backgroundPosition = `${-L.x}px calc(100% - 6px), 0 0, ${-L.x}px 0, 0 0`;   // 거리 표시와 바닥 무늬가 뒤로 흘러가요
+    const r = el.querySelector('.r'); r.classList.toggle('run', L.speed > 0.4);
+    const dur = Math.max(0.28, Math.min(0.75, 0.78 - L.speed * 0.04));   // 빨리 누를수록 발걸음도 빨라져요
+    if (Math.abs(dur - (L.dur || 0)) > 0.04) { L.dur = dur; r.style.setProperty('--dur', dur.toFixed(2) + 's'); }
   }
   requestAnimationFrame(frame);
 }
