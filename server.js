@@ -47,11 +47,12 @@ const QUIZ_SPEED_STEP = 1;           // 초성: 한 명 늦을 때마다 줄어�
 const IMG_ON_PHONE = false;          // 이미지 퀴즈: false면 관리자(큰) 화면에만 이미지 표시, true면 참가자 폰에도 표시
 const IMG_OFFLINE = false;           // true: 정답을 현장에서 말로 맞히고 관리자가 점수를 직접 줘요 / false: 폰에서 입력
 const IMG_POINTS = 20;               // 이미지 퀴즈: 가장 먼저 맞힌 1명만 받는 점수
+const IMG_CAT_SEC = 3;               // 이미지 퀴즈: 문제를 내면 <카테고리>를 먼저 보여주고 이 시간(초) 뒤에 사진 공개
 const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선택 시간(초)
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v23';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v24';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -73,7 +74,7 @@ const phaseView = () => ({
   v: VERSION, phase: S.phase, locked: S.started, intro: introView(), qn: IMG_PH.includes(S.phase) ? imgNo() : VOTE_PH.includes(S.phase) ? S.vn : S.qn, sec: VOTE_PH.includes(S.phase) ? VOTE_SEC : QSEC,
   q: ['quiz', 'quizWait'].includes(S.phase) ? { hint: S.q.hint, q: S.q.q }
     : ['vote', 'voteWait'].includes(S.phase) ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
-    : ['img', 'imgWon'].includes(S.phase) ? { img: IMG_ON_PHONE ? IMG_DIR + S.iq.img : null, offline: IMG_OFFLINE, k: S.ik, practice: !!S.iq.practice } : null,
+    : ['img', 'imgWon'].includes(S.phase) ? { img: IMG_ON_PHONE ? IMG_DIR + S.iq.img : null, offline: IMG_OFFLINE, k: S.ik, practice: !!S.iq.practice, ...imgCat() } : null,
   left: S.phase === 'quiz' ? Math.max(QSEC * 1000 - (Date.now() - S.qStart), 0) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (Date.now() - S.qStart), 0) : 0,
 });
 
@@ -88,7 +89,7 @@ function push(force) {
     sec: isVote ? VOTE_SEC : QSEC, raceSec: RACE_SEC, raceHide: RACE_HIDE,
     q: hasQ ? { hint: S.q.hint, q: S.q.q, answer: S.phase === 'quizReveal' ? shown(S.q.a) : null }
       : isVote ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
-      : isImg ? { img: IMG_DIR + (S.phase === 'imgReveal' ? S.iq.ansImg : S.iq.img), answer: S.phase === 'imgReveal' ? shown(S.iq.a) : null } : null,
+      : isImg ? { img: IMG_DIR + (S.phase === 'imgReveal' ? S.iq.ansImg : S.iq.img), answer: S.phase === 'imgReveal' ? shown(S.iq.a) : null, ...imgCat() } : null,
     left: inQ ? Math.max(QSEC * 1000 - (now - S.qStart), 0) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (now - S.qStart), 0) : 0,
     voted: isVote ? Object.keys(S.votes).length : 0, vres: S.phase === 'voteReveal' ? S.vres : null,   // 선택 결과(집계)는 공개 전에는 보내지 않아요
     raceLeft: S.phase === 'race' ? Math.max(RACE_SEC * 1000 - elapsed, 0) : 0,
@@ -231,11 +232,17 @@ function startImg() {
 }
 function askImg() {
   const c = IMGS[S.ii++];
-  S.iq = { img: imgFile(c.img), ansImg: ansFile(c), a: c.a, practice: !!c.practice }; S.ik++; S.correct = {}; S.winner = null; S.awards = []; S.qStart = Date.now(); S.phase = 'img';
-  S.gen++; clearTimeout(S.timer);
+  S.iq = { img: imgFile(c.img), ansImg: ansFile(c), a: c.a, practice: !!c.practice, cat: String(c.cat || '') }; S.ik++; S.correct = {}; S.winner = null; S.awards = []; S.phase = 'img';
+  S.imgShowAt = Date.now() + (S.iq.cat ? IMG_CAT_SEC * 1000 : 0); S.qStart = S.imgShowAt;   // 카테고리를 먼저 보여주고, 사진은 잠시 뒤에
+  const g = ++S.gen; clearTimeout(S.timer);
   io.emit('phase', phaseView()); push(true);
+  if (S.imgShowAt > Date.now()) S.timer = setTimeout(() => { if (g === S.gen && S.phase === 'img') { io.emit('phase', phaseView()); push(true); } }, S.imgShowAt - Date.now());
   const nx = IMGS[S.ii];   // 다음 이미지를 폰이 미리 받아 두면 공개할 때 바로 보여요
   if (nx && IMG_ON_PHONE) io.emit('preload', IMG_DIR + imgFile(nx.img));
+}
+function imgCat() {   // 이미지 문제의 카테고리와 "아직 사진 공개 전인지"
+  const left = Math.max((S.imgShowAt || 0) - Date.now(), 0);
+  return { cat: S.iq ? S.iq.cat : '', hidden: S.phase === 'img' && left > 0, showIn: left };
 }
 function revealImg() {
   S.phase = 'imgReveal';
@@ -296,7 +303,7 @@ function rules(g) {
     `${IMG_ON_PHONE ? '사진' : '큰 화면의 사진'} 일부를 보고 무엇인지 맞혀요`,
     IMG_OFFLINE ? '정답을 알면 손을 들고 크게 외쳐요!' : '정답을 휴대폰에 입력해요 · 제한시간 없음',
     `가장 먼저 맞힌 1명만 ${IMG_POINTS}점!`,
-    PRACTICE_N ? `연습 문제 ${PRACTICE_N}개로 먼저 해 보고, 본 게임 ${mainImg}문제` : `총 ${mainImg}문제`];
+    IMGS.some(c => c.cat) ? `<카테고리>가 먼저 나오고 ${IMG_CAT_SEC}초 뒤에 사진이 공개돼요 · 총 ${mainImg}문제` : PRACTICE_N ? `연습 문제 ${PRACTICE_N}개로 먼저 해 보고, 본 게임 ${mainImg}문제` : `총 ${mainImg}문제`];
   if (g === 'vote') return [
     '두 가지 중 하나를 휴대폰에서 골라요',
     `사람들이 더 적게 고른 쪽(소수파)이 정답! ${VOTE_POINTS}점`,
@@ -376,7 +383,7 @@ io.on('connection', s => {
     if (!me || typeof cb !== 'function' || S.correct[me.id]) return;
     const inImg = S.phase === 'img', el = Date.now() - S.qStart;
     if (S.phase === 'imgWon') return cb('taken');                  // 이미 정답자가 나온 이미지 문제
-    if (inImg && IMG_OFFLINE) return cb('late');                   // 현장 정답 방식에서는 폰 입력을 받지 않아요
+    if (inImg && (IMG_OFFLINE || Date.now() < S.imgShowAt)) return cb('late');   // 현장 정답 방식이거나, 사진 공개 전                   // 현장 정답 방식에서는 폰 입력을 받지 않아요
     if (!inImg && (S.phase !== 'quiz' || el > QSEC * 1000 + 300)) return cb('late');
     const cur = inImg ? S.iq : S.q;
     if (!cur.a.some(a => norm(a.replace(/^~/, '')) === norm(t))) return cb(false);

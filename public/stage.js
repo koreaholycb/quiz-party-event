@@ -154,7 +154,9 @@ function render(d) {
   $('sPoster').hidden = !ready; if (ready && !$('sPoster').src) $('sPoster').src = '/poster.jpg'; $('stage').classList.toggle('is-intro', d.phase === 'intro');
   $('stage').classList.toggle('is-quiz', ['quiz', 'quizWait', 'quizReveal'].includes(d.phase));   // 초성 퀴즈: 글씨를 크게
   $('stage').classList.toggle('is-vote', ['vote', 'voteWait', 'voteReveal'].includes(d.phase));   // 다수결: 글씨를 크게
-  $('stage').classList.toggle('is-img', d.phase === 'img' || d.phase === 'imgWon');   // 이미지 문제: 사진만 크게
+  const imgCat = d.phase === 'img' && d.q && d.q.hidden;   // 카테고리 먼저 보여주는 3초
+  $('stage').classList.toggle('is-imgcat', !!imgCat);
+  $('stage').classList.toggle('is-img', !imgCat && (d.phase === 'img' || d.phase === 'imgWon'));   // 이미지 문제: 사진만 크게
   $('stage').classList.toggle('is-imgrev', d.phase === 'imgReveal');                   // 정답 공개: 왼쪽 사진 + 오른쪽 정답·정답자
   $('sProg').textContent = d.q ? (d.practice ? `연습 문제 ${d.qn} (점수 없음)` : `${d.qn}/${d.qTotal}번째 문제`) : ''; $('sHint').textContent = d.q && d.q.hint ? '🏷️ ' + d.q.hint : ''; $('sWin').textContent = '';
   if (d.phase === 'intro' && d.intro) {   // 게임 준비 화면: 이번 게임과 규칙
@@ -178,6 +180,10 @@ function render(d) {
       : d.phase === 'imgReveal' ? '' : d.phase === 'imgWon' ? '곧 정답을 공개해요' : '정답을 입력해 주세요! (제한시간 없음)';
     if (d.practice && d.phase === 'img') $('sNote').textContent = '📝 연습 문제 · ' + $('sNote').textContent;
     if (!d.practice && d.qn === 1 && d.phase === 'img') $('sNote').textContent = '🎯 본 게임 시작! ' + $('sNote').textContent;
+    if (d.phase === 'img' && d.q.hidden) {   // 사진 공개 전: <카테고리>와 남은 초
+      const k = d.qn + '|' + d.q.cat; if (catKey !== k) { catKey = k; catAt = Date.now() + d.q.showIn; }
+      $('sHint').textContent = '이번 문제는'; $('sBig').textContent = `<${d.q.cat}>`; catTick();
+    }
   }
   if (isVote) drawVote(d);
   if ((d.phase === 'quiz' || d.phase === 'vote') && lastQn !== d.phase + d.qn) {
@@ -208,6 +214,9 @@ function render(d) {
     drawPodium(d);
   }
 }
+let catKey = '', catAt = 0;
+const catTick = () => { $('sNote').textContent = `${Math.max(1, Math.ceil((catAt - Date.now()) / 1000))}초 뒤 사진이 공개돼요!`; };
+setInterval(() => { if (last && last.phase === 'img' && last.q && last.q.hidden) catTick(); }, 200);
 setInterval(() => { if (last && last.phase === 'race') $('sBig').textContent = '🏃 ' + Math.max(0, Math.ceil((raceEndAt - Date.now()) / 1000)) + '초'; }, 200);
 
 window.Stage = { mount: el => { el.innerHTML = STAGE_HTML; }, render, get last() { return last; } };

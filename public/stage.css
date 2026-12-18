@@ -160,3 +160,12 @@ li.off{opacity:.5}
 .lb-logo{display:block;width:100%;max-width:760px;height:auto;margin:0 0 3vh;filter:drop-shadow(0 12px 30px rgba(0,0,0,.45))}
 #sBig .big-logo{display:block;width:min(80%,900px);height:auto;margin:0 auto;filter:drop-shadow(0 14px 36px rgba(0,0,0,.5))}
 #show #sBig .big-logo{width:min(70vw,58vh * 2.67)}
+
+/* ── 이미지 게임: 사진 공개 전 <카테고리> 화면 ── */
+.stage.is-imgcat #sImg,.stage.is-imgcat #sWin,.stage.is-imgcat #sVote,.stage.is-imgcat #qt,.stage.is-imgcat #lanes,.stage.is-imgcat #sRules{display:none!important}
+.stage.is-imgcat #sHint{color:#f6ecd6}
+.stage.is-imgcat #sBig{color:#f3c969;font-size:clamp(60px,9vw,160px);letter-spacing:.04em;text-shadow:0 0 40px rgba(243,201,105,.45)}
+#show .stage.is-imgcat #sProg{font-size:clamp(24px,2.4vw,46px)}
+#show .stage.is-imgcat #sHint{font-size:clamp(36px,4vw,80px)}
+#show .stage.is-imgcat #sBig{font-size:clamp(90px,13vw,260px);margin:2vh 0}
+#show .stage.is-imgcat #sNote{font-size:clamp(30px,3.4vw,68px)}

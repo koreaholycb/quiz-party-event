@@ -5,20 +5,20 @@
 //              확장자(.jpg 등)는 안 써도 돼요. q01 이라고 쓰면 q01.jpg · q01.png · q01.webp 중 올린 파일을 찾아 써요.
 //              정답확인용 사진이 없으면 문제용 사진이 그대로 보여요.
 //   a        : 정답들. 앞에 ~ 를 붙이면 "정답으로는 인정하지만 화면에는 안 보이게" 돼요.
+//   cat      : 카테고리. 문제를 내면 큰 화면에 <카테고리>가 먼저 나오고 3초 뒤에 사진이 공개돼요.
 //   practice : true 이면 연습 문제예요. 점수가 없고, 화면에 "연습 문제"라고 표시돼요.
 // 줄 끝의 // 뒤 글은 "어떤 사진을 구하면 좋은지" 메모예요. 지워도 돼요.
 module.exports.IMGS = [
-  // ── 연습 문제 1개 (점수 없음) ──
-  { img: 'ex1', answerImg: 'ex1-1', practice: true, a: ['수박'] },
-  // ── 본 문제 10개 ──
-  { img: 'q01', answerImg: 'q01-1', a: ['유재석'] },     // 인물
-  { img: 'q02', answerImg: 'q02-1', a: ['김유정'] },     // 인물
-  { img: 'q03', answerImg: 'q03-1', a: ['안세영'] },     // 인물
-  { img: 'q04', answerImg: 'q04-1', a: ['김연아'] },     // 인물
-  { img: 'q05', answerImg: 'q05-1', a: ['타이타닉', '~titanic'] },   // 영화
-  { img: 'q06', answerImg: 'q06-1', a: ['파묘'] },     // 영화
-  { img: 'q07', answerImg: 'q07-1', a: ['인터스텔라', '~interstellar'] },   // 영화
-  { img: 'q08', answerImg: 'q08-1', a: ['새우깡'] },     // 과자
-  { img: 'q09', answerImg: 'q09-1', a: ['고래밥'] },     // 과자
-  { img: 'q10', answerImg: 'q10-1', a: ['홈런볼'] },     // 과자
+  // ── 1~5번: 인물 ──
+  { img: 'q01', answerImg: 'q01-1', cat: '인물', a: ['유재석'] },
+  { img: 'q02', answerImg: 'q02-1', cat: '인물', a: ['김유정'] },
+  { img: 'q03', answerImg: 'q03-1', cat: '인물', a: ['안세영'] },
+  { img: 'q04', answerImg: 'q04-1', cat: '인물', a: ['김연아'] },
+  { img: 'q05', answerImg: 'q05-1', cat: '인물', a: ['필릭스', '~felix', '~이용복'] },
+  // ── 6~10번: 영화 ──
+  { img: 'q06', answerImg: 'q06-1', cat: '영화', a: ['파묘'] },
+  { img: 'q07', answerImg: 'q07-1', cat: '영화', a: ['인터스텔라', '~interstellar'] },
+  { img: 'q08', answerImg: 'q08-1', cat: '영화', a: ['왕과 사는 남자'] },
+  { img: 'q09', answerImg: 'q09-1', cat: '영화', a: ['극한직업'] },
+  { img: 'q10', answerImg: 'q10-1', cat: '영화', a: ['어바웃 타임', '~abouttime'] },
 ];
