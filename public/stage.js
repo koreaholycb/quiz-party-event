@@ -20,7 +20,7 @@ const STAGE_HTML = `
     <img id="sPoster" alt="" hidden>
     <div id="sProg"></div>
     <div id="sHint"></div>
-    <img id="sImg" alt="" hidden>
+    <div id="sPics" hidden><img id="sImg" alt=""><img id="sImg2" alt="" hidden></div>
     <div id="sBig"></div>
     <ol id="sRules" class="intro-rules" hidden></ol>
     <div id="sWin"></div>
@@ -155,7 +155,10 @@ function render(d) {
   const isRank = d.phase === 'finalRank', isImg = ['img', 'imgWon', 'imgReveal'].includes(d.phase), isVote = ['vote', 'voteWait', 'voteReveal'].includes(d.phase);
   $('stage').hidden = isRank; $('rankcard').hidden = !isRank;
   $('qt').hidden = d.phase !== 'quiz' && d.phase !== 'vote'; $('sVote').hidden = !isVote;
-  $('sImg').hidden = !isImg;
+  $('sImg').hidden = !isImg; $('sPics').hidden = !isImg;
+  const img2 = isImg && d.phase !== 'imgReveal' && d.q.img2;   // 힌트 사진 (어려운 문제)
+  $('sImg2').hidden = !img2; $('sPics').classList.toggle('two', !!img2);
+  if (img2 && $('sImg2').dataset.u !== d.q.img2) { $('sImg2').dataset.u = d.q.img2; $('sImg2').src = d.q.img2; }
   $('sRules').hidden = d.phase !== 'intro';
   const lobby = d.phase === 'idle' && !d.lobbyDone, ready = d.phase === 'ready';
   $('sLobby').hidden = !lobby; $('stage').classList.toggle('is-lobby', lobby); $('stage').classList.toggle('is-ready', ready);

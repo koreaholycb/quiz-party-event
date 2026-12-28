@@ -142,7 +142,7 @@ const NAMES = { idle: '대기 중', quiz: '초성 퀴즈 진행 중', quizWait: 
   img: '이미지 퀴즈 진행 중', imgWon: '이미지 퀴즈 · 정답자 나옴', imgReveal: '이미지 퀴즈 정답 공개',
   vote: '다수결 눈치 게임 진행 중', voteWait: '시간 종료 · 결과 공개 대기', voteReveal: '다수결 결과 공개',
   intro: '게임 준비 화면 (규칙 안내)', raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', ready: '입장 완료 화면', gameEnd: '쉬는 시간', finalRank: '최종 순위 발표' };
-const PAGE_V = 'v24';
+const PAGE_V = 'v25';
 let pw = sessionStorage.getItem('pw') || '', last = null, awardOpen = false;
 Stage.mount($('preview'));
 
@@ -174,7 +174,10 @@ function goState(d) {   // 진행 버튼의 이름과 눌러도 되는지
     case 'vote': return ['선택 진행 중… (시간이 끝나면 눌러요)', true];
     case 'voteWait': return ['결과 공개 ✔', false];
     case 'voteReveal': return [last || '다음 문제 ▶', false];
-    case 'img': case 'imgWon': return ['정답 공개 ✔', false];
+    case 'img': case 'imgWon':
+      if (d.phase === 'img' && d.q && d.q.hidden) return ['카테고리 보여주는 중…', true];
+      if (d.phase === 'img' && d.q && d.q.hasHint && !d.q.hintShown) return ['힌트 사진 공개 ▶', false];
+      return ['정답 공개 ✔', false];
     case 'imgReveal': return [last || (d.practice ? '본 게임 시작 ▶' : '다음 문제 ▶'), false];
     case 'raceCount': case 'race': return ['달리는 중… (끝나면 눌러요)', true];
     case 'raceEnd': return [fin ? '최종 순위 발표 🏆' : '게임 종료 ▶', false];
