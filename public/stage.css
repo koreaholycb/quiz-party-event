@@ -248,3 +248,4 @@ li.off{opacity:.5}
 #show .dr-label{font-size:clamp(24px,2.4vw,46px);margin-bottom:1.4vh}
 #show .dr-chip{font-size:clamp(20px,2vw,38px);padding:.3em .9em}
 #show .dr-chips{gap:1vw;margin-top:2vh}
+.stage.is-img #sImg.swap{animation:pop .5s ease-out}

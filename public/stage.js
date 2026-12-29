@@ -181,6 +181,7 @@ function render(d) {
   const imgs = isImg && d.phase !== 'imgReveal' && d.q.imgs || [];   // 문제 사진 + 공개된 힌트 사진들 (나란히)
   [['sImg2', 1], ['sImg3', 2]].forEach(([id, k]) => { const u = imgs[k]; $(id).hidden = !u; if (u && $(id).dataset.u !== u) { $(id).dataset.u = u; $(id).src = u; } });
   $('sPics').classList.toggle('n2', imgs.length === 2); $('sPics').classList.toggle('n3', imgs.length === 3);
+  if (imgs[0] && $('sImg').dataset.u !== imgs[0]) { $('sImg').dataset.u = imgs[0]; $('sImg').src = imgs[0]; $('sImg').classList.remove('swap'); void $('sImg').offsetWidth; $('sImg').classList.add('swap'); }   // 한 장씩 바뀌는 문제: 다음 사진으로 교체
   $('sRules').hidden = d.phase !== 'intro';
   const lobby = d.phase === 'idle' && !d.lobbyDone, ready = d.phase === 'ready';
   $('sLobby').hidden = !lobby; $('stage').classList.toggle('is-lobby', lobby); $('stage').classList.toggle('is-ready', ready);
@@ -206,8 +207,9 @@ function render(d) {
   if (d.phase === 'quizWait') { $('sBig').textContent = d.q.q; $('sNote').textContent = '시간 종료! 곧 정답을 공개해요'; }
   if (d.phase === 'quizReveal') { $('sBig').textContent = d.q.answer; $('sWin').textContent = d.winner ? '🥇 가장 빨리 맞힌 사람: ' + d.winner : '아무도 맞히지 못했어요'; $('sNote').textContent = d.correctN ? `${d.correctN}명이 맞혔어요` : ''; }
   if (isImg) {
-    if ($('sImg').dataset.u !== d.q.img) { $('sImg').dataset.u = d.q.img; $('sImg').src = d.q.img; }
-    $('sBig').textContent = d.phase === 'imgReveal' ? d.q.answer : d.phase === 'imgWon' ? '🎉 정답자 등장!' : '';
+    const main = d.phase !== 'imgReveal' && d.q.imgs && d.q.imgs[0] || d.q.img;   // 지금 보여줄 큰 사진 (한 장씩 바뀌는 문제는 현재 힌트)
+    if ($('sImg').dataset.u !== main) { $('sImg').dataset.u = main; $('sImg').src = main; }
+    $('sBig').textContent = d.phase === 'imgReveal' ? d.q.answer : d.phase === 'imgWon' ? '🎉 정답자 등장!' : d.q.one && d.q.picNo > 1 ? `💡 힌트 ${d.q.picNo - 1}` : '';
     if (d.phase === 'imgReveal' && !d.offline) $('sWin').textContent = d.winner ? '🥇 정답자\n' + d.winner : '정답자가 없었어요';
     $('sNote').textContent = d.offline
       ? (d.phase === 'img' ? '정답을 말로 외쳐 주세요! (제한시간 없음)' : d.awards.length ? '🥇 득점: ' + d.awards.map(a => a.name).join(', ') : '정답이 공개됐어요')

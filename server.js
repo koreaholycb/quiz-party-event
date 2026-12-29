@@ -63,7 +63,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v27';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v28';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -100,7 +100,7 @@ function push(force) {
     sec: isVote ? VOTE_SEC : QSEC, raceSec: RACE_SEC, raceHide: RACE_HIDE,
     q: hasQ ? { hint: S.q.hint, q: S.q.q, answer: S.phase === 'quizReveal' ? shown(S.q.a) : null }
       : isVote ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
-      : isImg ? { img: IMG_DIR + (S.phase === 'imgReveal' ? S.iq.ansImg : S.iq.img), answer: S.phase === 'imgReveal' ? shown(S.iq.a) : null, imgs: S.phase !== 'imgReveal' ? S.iq.pics.slice(0, S.iq.shown).map(f => IMG_DIR + f) : null, ...imgCat() } : null,
+      : isImg ? { img: IMG_DIR + (S.phase === 'imgReveal' ? S.iq.ansImg : S.iq.img), answer: S.phase === 'imgReveal' ? shown(S.iq.a) : null, imgs: S.phase !== 'imgReveal' ? (S.iq.one ? [S.iq.pics[S.iq.shown - 1]] : S.iq.pics.slice(0, S.iq.shown)).map(f => IMG_DIR + f) : null, one: !!S.iq.one, ...imgCat() } : null,
     left: inQ ? Math.max(QSEC * 1000 - (now - S.qStart), 0) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (now - S.qStart), 0) : 0,
     voted: isVote ? Object.keys(S.votes).length : 0, vres: S.phase === 'voteReveal' ? S.vres : null,   // 선택 결과(집계)는 공개 전에는 보내지 않아요
     raceLeft: S.phase === 'race' ? Math.max(RACE_SEC * 1000 - elapsed, 0) : 0,
@@ -262,7 +262,7 @@ function startImg() {
 function askImg() {
   const c = IMGS[S.ii++];
   const pics = picsOf(c);
-  S.iq = { img: pics[0], pics, shown: 1, ansImg: ansOf(c), a: c.a, practice: !!c.practice, cat: String(c.cat || '') }; S.ik++; S.correct = {}; S.winner = null; S.awards = []; S.phase = 'img';
+  S.iq = { img: pics[0], pics, shown: 1, one: !!c.one, ansImg: ansOf(c), a: c.a, practice: !!c.practice, cat: String(c.cat || '') }; S.ik++; S.correct = {}; S.winner = null; S.awards = []; S.phase = 'img';
   S.imgShowAt = Date.now() + (S.iq.cat ? IMG_CAT_SEC * 1000 : 0); S.qStart = S.imgShowAt;   // 카테고리를 먼저 보여주고, 사진은 잠시 뒤에
   const g = ++S.gen; clearTimeout(S.timer);
   io.emit('phase', phaseView()); push(true);
