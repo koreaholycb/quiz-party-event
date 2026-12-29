@@ -219,3 +219,31 @@ li.off{opacity:.5}
 .stage.is-img #sPics.two img{width:calc(50% - 10px)}
 .stage.is-imgrev #sPics{grid-column:1;grid-row:1/5;justify-content:flex-start}
 #show .stage.is-img #sImg2{height:calc(100vh - 6vh - 2.4vh - 8px)}
+
+/* ── 최종 순위: 행운의 등수 추첨 ── */
+#rkDraw{text-align:center;margin:6px 0 4px}
+#rkDraw[hidden]{display:none}
+.dr-label{font-size:clamp(20px,2vw,34px);color:#f3c969;font-weight:700;margin-bottom:10px}
+.dr-card{display:inline-flex;align-items:baseline;gap:.5em;padding:14px 40px;border-radius:22px;background:rgba(255,255,255,.08);border:2px solid rgba(243,201,105,.7);
+  box-shadow:0 0 30px rgba(243,201,105,.35)}
+.dr-card[hidden]{display:none}
+.dr-card.pop{animation:pop .5s ease-out}
+.dr-n{font-size:clamp(40px,5vw,96px);font-weight:800;color:#f3c969}
+.dr-name{font-size:clamp(40px,5vw,96px);font-weight:800;color:#fff;letter-spacing:.04em}
+.dr-card:not(.open) .dr-name{color:rgba(255,255,255,.55)}
+.dr-card.open{background:linear-gradient(180deg,#fff4cc,#f3c969);border-color:#fff1c4;box-shadow:0 0 60px rgba(243,201,105,.8)}
+.dr-card.open .dr-n{color:#a3141a}.dr-card.open .dr-name{color:#1c1b2e}
+.dr-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:14px}
+.dr-chip{padding:6px 16px;border-radius:99px;background:rgba(255,250,240,.95);color:#1c1b2e;font-size:clamp(16px,1.6vw,28px);font-weight:700}
+.dr-chip b{color:#a3141a;margin-right:4px}
+#rankcard.is-draw #podium{transform:scale(.82);transform-origin:50% 0;margin-bottom:-30px}
+#show #rankcard.is-draw #podium{margin-bottom:-6vh}
+/* 추첨 카드: 위에 등수, 아래에 이름을 크게 */
+.dr-card{flex-direction:column;align-items:center;gap:2px;min-width:min(60%,720px)}
+#rankcard .dr-chip b{color:#a3141a}
+#show .dr-card{padding:2.4vh 4vw;border-radius:3vh}
+#show .dr-n{font-size:clamp(48px,6vw,120px);line-height:1.1}
+#show .dr-name{font-size:clamp(60px,8vw,170px);line-height:1.1}
+#show .dr-label{font-size:clamp(24px,2.4vw,46px);margin-bottom:1.4vh}
+#show .dr-chip{font-size:clamp(20px,2vw,38px);padding:.3em .9em}
+#show .dr-chips{gap:1vw;margin-top:2vh}

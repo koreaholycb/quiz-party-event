@@ -36,6 +36,9 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
 #rankTools .steps button.on{outline:3px solid #1f6b55}
 #rfI{width:120px;margin:0}
 #rfMine{font-size:20px;font-weight:700;min-height:1.4em;margin-top:8px}
+#drI{width:120px;margin:0}
+#drMine{font-size:18px;font-weight:700;margin-top:8px}
+#drMine span{display:inline-block;margin:2px 6px 2px 0;padding:2px 10px;border-radius:99px;background:#fff4cc}
 #mini li{padding:6px 10px;margin-bottom:4px}
 #mini .g2{color:#1f6b55;font-size:14px;margin-left:6px}
 @media(max-width:900px){.cols{grid-template-columns:1fr}}
@@ -79,13 +82,24 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
     <div class="panel-t"><h3>🏆 최종 순위 발표</h3></div>
     <div class="row steps">
       <button data-step="0" class="g">모두 가리기</button>
-      <button data-step="1" class="g">3등까지</button>
-      <button data-step="2" class="g">2등까지</button>
-      <button data-step="3" class="g">1등까지</button>
-      <button data-step="4" class="g">전체 순위</button>
+      <button data-step="1" class="g">3등</button>
+      <button data-step="2" class="g">2등</button>
+      <button data-step="3" class="g">행운 추첨</button>
+      <button data-step="4" class="g">1등</button>
+      <button data-step="5" class="g">전체 순위</button>
     </div>
-    <div class="row">
-      <b>등수 찾기 (경품 추첨)</b>
+    <div id="drawBox" hidden>
+      <div class="row">
+        <b id="drTitle">🎁 행운의 등수 뽑기</b>
+        <input id="drI" type="number" min="4" placeholder="예: 27" aria-label="뽑을 등수">
+        <button id="drRand" class="g" title="아직 안 뽑은 4등 이하 등수 중 하나를 골라 넣어요">🎲 랜덤</button>
+        <button id="drGo">이 등수 뽑기</button>
+      </div>
+      <p class="mut" id="drHelp" style="margin:6px 0 0"></p>
+      <div id="drMine"></div>
+    </div>
+    <div class="row" id="findBox">
+      <b>등수 찾기</b>
       <input id="rfI" type="number" min="1" placeholder="예: 27" aria-label="등수">
       <button id="rfShow">큰 화면에 보여주기</button>
       <button id="rfClear" class="g">지우기</button>
@@ -142,7 +156,7 @@ const NAMES = { idle: '대기 중', quiz: '초성 퀴즈 진행 중', quizWait: 
   img: '이미지 퀴즈 진행 중', imgWon: '이미지 퀴즈 · 정답자 나옴', imgReveal: '이미지 퀴즈 정답 공개',
   vote: '다수결 눈치 게임 진행 중', voteWait: '시간 종료 · 결과 공개 대기', voteReveal: '다수결 결과 공개',
   intro: '게임 준비 화면 (규칙 안내)', raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', ready: '입장 완료 화면', gameEnd: '쉬는 시간', finalRank: '최종 순위 발표' };
-const PAGE_V = 'v25';
+const PAGE_V = 'v26';
 let pw = sessionStorage.getItem('pw') || '', last = null, awardOpen = false;
 Stage.mount($('preview'));
 
@@ -181,7 +195,15 @@ function goState(d) {   // 진행 버튼의 이름과 눌러도 되는지
     case 'imgReveal': return [last || (d.practice ? '본 게임 시작 ▶' : '다음 문제 ▶'), false];
     case 'raceCount': case 'race': return ['달리는 중… (끝나면 눌러요)', true];
     case 'raceEnd': return [fin ? '최종 순위 발표 🏆' : '게임 종료 ▶', false];
-    case 'finalRank': return [['3등 발표 ▶', '2등 발표 ▶', '1등 발표 🥇', '전체 순위 보기 ▼', '발표 끝 (아래에서 등수 찾기)'][Math.min(d.rankStep, 4)], d.rankStep >= 4];
+    case 'finalRank': {
+      if (d.rankStep === 3) {   // 행운의 등수 추첨
+        const c = d.drawCur;
+        if (c && !c.shown) return [`${c.n}등 이름 공개 ▶`, false];
+        if (d.draws.length < d.drawN) return [`아래에서 행운의 등수를 골라 주세요 (${d.draws.length}/${d.drawN})`, true];
+        return ['1등 발표 🥇', false];
+      }
+      return [['3등 발표 ▶', '2등 발표 ▶', '행운의 등수 추첨 시작 🎁', '', '전체 순위 보기 ▼', '발표 끝 (아래에서 등수 찾기)'][Math.min(d.rankStep, 5)], d.rankStep >= 5];
+    }
   }
   return ['진행 ▶', false];
 }
@@ -251,6 +273,15 @@ s.on('admin', d => {
     document.querySelectorAll('#rankTools .steps button').forEach(b => b.classList.toggle('on', Number(b.dataset.step) === d.rankStep));
     const n = d.find, p = n && d.board[n - 1];
     $('rfMine').textContent = n ? (p ? `큰 화면에 표시 중: 🎁 ${n}등 · ${p.name} (${p.score}점)` : `${n}등은 없어요 (참가자 ${d.board.length}명)`) : '';
+    const drawing = d.rankStep === 3, c = d.drawCur;
+    $('drawBox').hidden = !drawing; $('findBox').hidden = d.rankStep < 5; $('rfMine').hidden = d.rankStep < 5;
+    if (drawing) {
+      const busy = c && !c.shown, done = d.draws.length >= d.drawN;
+      $('drTitle').textContent = `🎁 행운의 등수 뽑기 (${d.draws.length}/${d.drawN})`;
+      $('drGo').disabled = $('drRand').disabled = $('drI').disabled = busy || done;
+      $('drHelp').textContent = done ? '다 뽑았어요! 진행 버튼으로 1등을 발표하세요' : busy ? `큰 화면에 "${c.n}등!"이 떠 있어요 · 진행 버튼을 누르면 이름이 공개돼요 (${c.name})` : `4등 ~ ${d.board.length}등 중에서 골라 주세요`;
+      $('drMine').innerHTML = d.draws.map(x => `<span>${x.n}등 ${esc(x.name)}</span>`).join('');
+    }
   }
   const showAw = isImg && d.offline; $('aw').hidden = !showAw; $('awardcard').hidden = !(showAw && awardOpen); if (showAw && awardOpen) renderAward();
   if (!$('live').hidden) $('bd').innerHTML = d.board.length ? d.board.map((p, i) =>
@@ -276,7 +307,14 @@ $('games').onclick = e => {
 };
 $('mr').onclick = () => { if (confirm('게임 순서를 처음(첫 게임)부터 다시 시작할까요?')) s.emit('restartOrder'); };
 document.querySelectorAll('#rankTools .steps button').forEach(b => b.onclick = () => s.emit('rankStep', Number(b.dataset.step)));
-$('rfShow').onclick = () => { const n = parseInt($('rfI').value, 10); if (n >= 1) { s.emit('find', n); if (last && last.rankStep < 4) s.emit('rankStep', 4); } };
+$('rfShow').onclick = () => { const n = parseInt($('rfI').value, 10); if (n >= 1) { s.emit('find', n); if (last && last.rankStep < 5) s.emit('rankStep', 5); } };
+$('drGo').onclick = () => { const n = parseInt($('drI').value, 10); if (!n) return; s.emit('draw', n, r => { if (r && r.err) alert(r.err); else $('drI').value = ''; }); };
+$('drI').onkeydown = e => { if (e.key === 'Enter') $('drGo').click(); };
+$('drRand').onclick = () => {   // 아직 안 뽑은 4등 이하 등수 중 하나
+  if (!last) return; const taken = new Set(last.draws.map(x => x.n)), pool = [];
+  for (let i = 4; i <= last.board.length; i++) if (!taken.has(i)) pool.push(i);
+  if (pool.length) $('drI').value = pool[Math.floor(Math.random() * pool.length)];
+};
 $('rfI').onkeydown = e => { if (e.key === 'Enter') $('rfShow').click(); };
 $('rfClear').onclick = () => { $('rfI').value = ''; s.emit('find', 0); };
 

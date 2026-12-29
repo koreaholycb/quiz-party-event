@@ -52,7 +52,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v25';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v26';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -60,7 +60,7 @@ const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순�
 const VS = VOTE_MAX ? VOTES.slice(0, VOTE_MAX) : VOTES;
 const QS = QUIZ_MAX ? CHO.slice(0, QUIZ_MAX) : CHO;
 const S = { phase: 'idle', players: {}, qi: 0, qn: 0, q: null, qStart: 0, correct: {}, winner: null, awards: [],
-  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0, started: false, find: 0, introG: null, lobbyDone: false };   // lobbyDone: 입장(QR) 화면을 마감했는지   // introG: 준비 화면에 소개 중인 게임   // find: 최종 순위에서 찾아 보여줄 등수 (0이면 없음)   // started: 게임을 한 번이라도 시작했는지 (시작 후에는 이름 변경 불가)   // gi: 지금까지 시작한 게임 수
+  vi: 0, vn: 0, vq: null, votes: {}, vres: null, ii: 0, ik: 0, iq: null, raceStart: 0, raceRes: [], rankStep: 0, gi: 0, timer: null, gen: 0, started: false, find: 0, introG: null, lobbyDone: false, draws: [], drawCur: null };   // draws: 최종 순위에서 뽑은 행운의 등수들, drawCur: 지금 뽑은 등수(이름 공개 전/후)   // lobbyDone: 입장(QR) 화면을 마감했는지   // introG: 준비 화면에 소개 중인 게임   // find: 최종 순위에서 찾아 보여줄 등수 (0이면 없음)   // started: 게임을 한 번이라도 시작했는지 (시작 후에는 이름 변경 불가)   // gi: 지금까지 시작한 게임 수
 const norm = s => String(s).replace(/\s/g, '').toLowerCase();
 const shown = a => a.filter(x => !x.startsWith('~')).join(' / ');
 const list = () => Object.values(S.players);
@@ -100,13 +100,14 @@ function push(force) {
     board: o.slice(0, 300).map(p => ({ id: p.id, name: p.name, score: p.score, gain: p.score - p.mark, on: !!p.sid })),
     raceTop: showTop ? top5().map(p => ({ id: p.id, name: p.name, taps: p.taps })) : [],
     raceRes: S.phase === 'raceEnd' ? S.raceRes : [],
-    rankStep: S.rankStep,
+    rankStep: S.rankStep, draws: S.draws, drawN: drawTarget(), drawCur: S.drawCur && { n: S.drawCur.n, shown: S.drawCur.shown, name: S.drawCur.name, score: S.drawCur.score },
     order: GAME_ORDER.map(g => GAME_NAMES[g]), orderKeys: GAME_ORDER, gi: S.gi, nextGame: S.gi < GAME_ORDER.length ? GAME_NAMES[GAME_ORDER[S.gi]] : null, finalGame: S.gi >= GAME_ORDER.length,
     find: S.find, started: S.started, intro: introView(), lobbyDone: S.lobbyDone, boot: BOOT,
   };
   io.to('admin').emit('admin', d);
   // 빔프로젝터 화면에는 참가자 고유번호(id) 대신 가린 값을 보내요 (id를 알면 그 사람인 척 접속할 수 있어서)
-  io.to('screen').emit('admin', { ...d, awards: [], raceRes: [], board: d.board.map(p => ({ ...p, id: mask(p.id) })), raceTop: d.raceTop.map(p => ({ ...p, id: mask(p.id) })) });
+  io.to('screen').emit('admin', { ...d, awards: [], raceRes: [], drawCur: d.drawCur && !d.drawCur.shown ? { ...d.drawCur, name: null, score: null } : d.drawCur,   // 이름은 공개할 때까지 큰 화면에 보내지 않아요
+    board: d.board.map(p => ({ ...p, id: mask(p.id) })), raceTop: d.raceTop.map(p => ({ ...p, id: mask(p.id) })) });
 }
 const mask = id => crypto.createHash('sha256').update('screen:' + id).digest('hex').slice(0, 12);
 setInterval(() => push(true), 1000);
@@ -188,9 +189,24 @@ function endGame() {   // 한 게임이 끝났어요. 게임별 순위는 알려
   if (S.gi >= GAME_ORDER.length) return finalRank();   // 마지막 게임이 끝나면 바로 최종 순위 발표 화면으로 넘어가요
   io.emit('phase', phaseView()); push(true);
 }
+// ── 최종 순위 발표 순서: 0 모두 가림 → 1 3등 → 2 2등 → 3 행운의 등수 추첨(5명) → 4 1등 → 5 전체 순위 ──
+const DRAW_N = 5;   // 행운의 등수로 뽑을 사람 수
+const drawTarget = () => Math.min(DRAW_N, Math.max(list().length - 3, 0));   // 참가자가 적으면 그만큼만
+function draw(n) {   // 관리자가 고른 등수: 큰 화면에 "27등!"과 "???"가 먼저 나오고, 진행을 누르면 이름 공개
+  n = Math.floor(Number(n));
+  const board = ranked();
+  if (S.phase !== 'finalRank' || S.rankStep !== 3) return '지금은 행운의 등수를 뽑을 수 없어요';
+  if (S.drawCur && !S.drawCur.shown) return '먼저 지금 등수의 이름을 공개해 주세요';
+  if (S.draws.length >= drawTarget()) return `이미 ${drawTarget()}명을 모두 뽑았어요`;
+  if (!(n >= 4 && n <= board.length)) return `4등부터 ${board.length}등 사이에서 골라 주세요`;
+  if (S.draws.some(x => x.n === n)) return `${n}등은 이미 뽑았어요`;
+  const p = board[n - 1];
+  S.drawCur = { n, shown: false, name: p.name, score: p.score }; push(true);
+  return null;
+}
 function finalRank() {   // 모든 게임이 끝난 뒤 전체 순위 발표 (3등 → 2등 → 1등 → 전체 순서로 하나씩)
   if (!free()) return;
-  S.phase = 'finalRank'; S.rankStep = 0; S.find = 0;
+  S.phase = 'finalRank'; S.rankStep = 0; S.find = 0; S.draws = []; S.drawCur = null;
   io.emit('phase', phaseView()); push(true);
 }
 
@@ -346,7 +362,13 @@ function advance() {
     case 'voteReveal': return nextVote();
     case 'img': case 'imgWon': case 'imgReveal': return imgNext();
     case 'raceEnd': return endGame();
-    case 'finalRank': if (S.rankStep < 4) { S.rankStep++; push(true); } return;   // 3등 → 2등 → 1등 → 전체 순위
+    case 'finalRank':
+      if (S.rankStep === 3) {   // 행운의 등수 추첨: 이름 공개 → (5명 다 뽑으면) 1등 발표
+        if (S.drawCur && !S.drawCur.shown) { S.drawCur.shown = true; S.draws.push({ n: S.drawCur.n, name: S.drawCur.name, score: S.drawCur.score }); return push(true); }
+        if (S.draws.length < drawTarget()) return;   // 아직 다 안 뽑았어요: 관리자가 등수를 골라야 해요
+        S.drawCur = null;
+      }
+      if (S.rankStep < 5) { S.rankStep++; push(true); } return;
   }   // 문제 진행 중·달리기 중에는 기다려요
 }
 function manualStart(g) {   // 수동 조작: 원하는 게임을 처음부터 다시 시작하고, 순서는 그 게임 다음부터 이어가요
@@ -430,7 +452,8 @@ io.on('connection', s => {
   A('manual', g => manualStart(String(g)));
   A('skip', skip);   // 건너뛰기 (게임 중: 지금 게임 끝내기 / 쉬는 중: 다음 게임 건너뛰기)
   A('find', n => { n = Math.max(0, Math.min(Math.floor(Number(n)) || 0, 9999)); S.find = S.phase === 'finalRank' ? n : 0; push(true); });   // 최종 순위: 이 등수를 큰 화면에 크게 보여줘요
-  A('rankStep', n => { if (S.phase !== 'finalRank') return; S.rankStep = Math.max(0, Math.min(Math.floor(Number(n)) || 0, 4)); push(true); });   // 최종 순위: 단계 바로 가기
+  A('rankStep', n => { if (S.phase !== 'finalRank') return; S.rankStep = Math.max(0, Math.min(Math.floor(Number(n)) || 0, 5)); if (S.rankStep !== 3 && S.drawCur && !S.drawCur.shown) S.drawCur = null; push(true); });
+  A('draw', (n, cb) => { const err = draw(n); if (typeof cb === 'function') cb(err ? { err } : { ok: 1 }); });   // 최종 순위: 행운의 등수 뽑기   // 최종 순위: 단계 바로 가기
   A('restartOrder', () => { S.gi = 0; toIdle(); });                                       // 게임 순서를 처음부터
   A('stop', stop);
   A('award', (id, pts) => {   // 관리자가 직접 점수 주기 (이미지 게임 중에만)

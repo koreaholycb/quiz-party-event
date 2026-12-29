@@ -32,6 +32,11 @@ const STAGE_HTML = `
   <div class="card" id="rankcard" hidden>
     <h2 id="rkT"></h2>
     <div id="podium"></div>
+    <div id="rkDraw" hidden>
+      <div class="dr-label" id="drLabel"></div>
+      <div class="dr-card" id="drCard"><div class="dr-n" id="drN"></div><div class="dr-name" id="drName"></div></div>
+      <div class="dr-chips" id="drChips"></div>
+    </div>
     <div id="rfOut" hidden></div>
     <div id="rkMore" hidden>
       <b>전체 순위</b>
@@ -85,12 +90,29 @@ function drawLanes(d) {
   });
 }
 let podKey = '';
+let drKey = '';
+function drawLucky(d) {   // 행운의 등수 추첨: "27등!" → (진행) → 이름 공개, 뽑힌 사람은 아래에 쌓여요
+  const on = d.rankStep === 3; $('rkDraw').hidden = !on; $('rankcard').classList.toggle('is-draw', on);
+  if (!on) return;
+  const c = d.drawCur, k = JSON.stringify([c, d.draws.length]);
+  if (k === drKey) return; drKey = k;
+  const done = d.draws.length >= d.drawN;
+  $('drLabel').textContent = done ? `🎉 행운의 주인공 ${d.drawN}명을 모두 뽑았어요!` : `🎁 행운의 등수 추첨 (${d.draws.length + (c && !c.shown ? 1 : 0)}/${d.drawN})`;
+  $('drCard').hidden = !c;
+  if (c) {
+    $('drN').textContent = `${c.n}등!`;
+    $('drName').textContent = c.shown ? c.name : '???';
+    $('drCard').classList.toggle('open', !!c.shown);
+    $('drCard').classList.remove('pop'); void $('drCard').offsetWidth; $('drCard').classList.add('pop');
+  }
+  $('drChips').innerHTML = d.draws.map(x => `<span class="dr-chip"><b>${x.n}등</b> ${esc(x.name)}</span>`).join('');
+}
 function drawPodium(d) {   // 3등 → 2등 → 1등 순서로 한 명씩 공개해요 (아직 공개 전이면 ❓)
   const top = d.board.slice(0, 3), key = d.phase + '|' + d.rankStep + '|' + top.map(p => p.name + p.score).join(',');
   if (key === podKey) return; podKey = key;   // 바뀐 게 없으면 다시 그리지 않아요 (공개 효과가 반복되지 않게)
   const card = r => {
-    const shown = d.rankStep >= 4 - r, p = top[r - 1];
-    const cls = 'pod p' + r + (shown ? '' : ' q') + (shown && d.rankStep === 4 - r ? ' new' : '');
+    const at = { 1: 4, 2: 2, 3: 1 }[r], shown = d.rankStep >= at, p = top[r - 1];   // 3등(1단계) → 2등(2단계) → 행운 추첨(3단계) → 1등(4단계)
+    const cls = 'pod p' + r + (shown ? '' : ' q') + (shown && d.rankStep === at ? ' new' : '');
     return `<div class="${cls}"><div class="m">${shown ? ['🥇', '🥈', '🥉'][r - 1] : '❓'}</div><div class="n">${shown ? (p ? esc(p.name) : '—') : r + '등'}</div><div class="s">${shown && p ? `${p.score}점` : ''}</div></div>`;
   };
   $('podium').innerHTML = card(2) + card(1) + card(3);
@@ -134,7 +156,7 @@ let last = null, lastQn = -1, raceEndAt = 0, listKey = '', findKey = '';
 function markFound(d) {   // 관리자가 등수를 고르면 그 사람을 크게 보여주고, 목록에서도 표시해요 (경품 추첨용)
   const n = d.find, p = n && d.board[n - 1], box = $('rfOut');
   document.querySelectorAll('#rkList li.hit').forEach(el => el.classList.remove('hit'));
-  box.hidden = !n || d.rankStep < 4;   // 시상대 발표 중에는 숨기고, 전체 순위에서만 보여요
+  box.hidden = !n || d.rankStep < 5;   // 시상대 발표 중에는 숨기고, 전체 순위에서만 보여요
   if (!n) return;
   box.innerHTML = p ? `<span class="fr">🎁 ${n}등</span><span class="fn">${esc(p.name)}</span><span class="fs">${p.score}점</span>` : `<span class="fr">${n}등</span><span class="fs">해당 등수가 없어요</span>`;
   const el = $('rr' + n);
@@ -214,7 +236,8 @@ function render(d) {
   else if (Object.keys(laneEls).length && d.phase !== 'raceCount') clearLanes();
   if (isRank) {   // 3등 → 2등 → 1등 시상대 → 전체 순위
     $('rkT').textContent = '🏆 최종 순위';
-    $('rkMore').hidden = d.rankStep < 4;
+    $('rkMore').hidden = d.rankStep < 5;
+    drawLucky(d);
     const key = d.board.map(p => p.id + ':' + p.score + ':' + p.name).join('|');
     if (key !== listKey) {
       listKey = key;
