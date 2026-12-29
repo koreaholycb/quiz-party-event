@@ -214,11 +214,12 @@ li.off{opacity:.5}
 /* ── 사진 묶음: 어려운 문제는 힌트 사진이 옆에 한 장 더 ── */
 #sPics{display:flex;gap:20px;justify-content:center;align-items:center;width:100%}
 #sPics[hidden]{display:none}
-#sImg2{max-width:100%;border-radius:10px;display:block}
-.stage.is-img #sImg2{height:min(78vh,820px);object-fit:contain;animation:pop .5s ease-out}
-.stage.is-img #sPics.two img{width:calc(50% - 10px)}
+#sImg2,#sImg3{max-width:100%;border-radius:10px;display:block}
+.stage.is-img #sImg2,.stage.is-img #sImg3{height:min(78vh,820px);object-fit:contain;animation:pop .5s ease-out}
+.stage.is-img #sPics.n2 img{width:calc(50% - 10px)}
+.stage.is-img #sPics.n3 img{width:calc(33.3% - 14px)}
 .stage.is-imgrev #sPics{grid-column:1;grid-row:1/5;justify-content:flex-start}
-#show .stage.is-img #sImg2{height:calc(100vh - 6vh - 2.4vh - 8px)}
+#show .stage.is-img #sImg2,#show .stage.is-img #sImg3{height:calc(100vh - 6vh - 2.4vh - 8px)}
 
 /* ── 최종 순위: 행운의 등수 추첨 ── */
 #rkDraw{text-align:center;margin:6px 0 4px}

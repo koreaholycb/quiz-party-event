@@ -26,7 +26,18 @@ const ansName = c => c.answerImg || String(c.img).replace(/\.(jpe?g|png|webp|gif
 const imgBad = f => !fs.existsSync(path.join(IMG_ROOT, f)) || /\.svg$/i.test(f);                              // 진짜 사진이 아직 없음
 const ansFile = c => { const f = imgFile(ansName(c)); return fs.existsSync(path.join(IMG_ROOT, f)) ? f : imgFile(c.img); };   // 정답확인용이 없으면 문제용을 그대로
 const IMG_TODO = [];   // 아직 진짜 사진이 없는 문제 (서버가 켜질 때 한 번 확인)
-IMGS.forEach((c, i) => { if (c.hint && imgBad(imgFile(c.hint))) IMG_TODO.push(IMG_LABELS[i] + ' 힌트'); if (imgBad(imgFile(c.img))) IMG_TODO.push(IMG_LABELS[i] + ' 문제용'); if (imgBad(imgFile(ansName(c)))) IMG_TODO.push(IMG_LABELS[i] + ' 정답확인용'); });
+// 새 이름 규칙: q01-1(문제) · q01-2, q01-3(힌트) · q01-answer(정답). 예전 이름(q01 / q01-1=정답)도 읽을 수 있어요.
+const PIC_MAX = 3;
+const baseOf = c => String(c.img).replace(/\.(jpe?g|png|webp|gif|avif|svg)$/i, '');
+const has = name => !imgBad(imgFile(name));
+const newStyle = c => has(baseOf(c) + '-answer') || !has(baseOf(c));   // q01-answer 가 있거나 예전 q01 파일이 없으면 새 규칙
+const picsOf = c => {   // 문제 사진들 (처음 사진 + 힌트들)
+  if (!newStyle(c)) return [imgFile(c.img)];   // 예전 규칙: q01 = 문제
+  const ps = []; for (let k = 1; k <= PIC_MAX; k++) if (has(baseOf(c) + '-' + k)) ps.push(imgFile(baseOf(c) + '-' + k));
+  return ps.length ? ps : [imgFile(baseOf(c) + '-1')];
+};
+const ansOf = c => newStyle(c) ? (has(baseOf(c) + '-answer') ? imgFile(baseOf(c) + '-answer') : picsOf(c)[0]) : ansFile(c);   // 정답 공개 사진
+IMGS.forEach((c, i) => { if (imgBad(picsOf(c)[0])) IMG_TODO.push(IMG_LABELS[i] + ' 문제 사진'); if (imgBad(ansOf(c))) IMG_TODO.push(IMG_LABELS[i] + ' 정답 사진'); });
 console.log(IMG_TODO.length ? '⚠ 아직 진짜 사진이 없는 이미지 문제: ' + IMG_TODO.join(', ') : '이미지 게임: 모든 문제에 사진이 있어요');
 const app = express(), srv = http.createServer(app);
 const io = new Server(srv, { pingInterval: 10000, pingTimeout: 25000 });
@@ -52,7 +63,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v26';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v27';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -89,7 +100,7 @@ function push(force) {
     sec: isVote ? VOTE_SEC : QSEC, raceSec: RACE_SEC, raceHide: RACE_HIDE,
     q: hasQ ? { hint: S.q.hint, q: S.q.q, answer: S.phase === 'quizReveal' ? shown(S.q.a) : null }
       : isVote ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
-      : isImg ? { img: IMG_DIR + (S.phase === 'imgReveal' ? S.iq.ansImg : S.iq.img), answer: S.phase === 'imgReveal' ? shown(S.iq.a) : null, img2: S.phase !== 'imgReveal' && S.iq.hintShown ? IMG_DIR + S.iq.hint : null, ...imgCat() } : null,
+      : isImg ? { img: IMG_DIR + (S.phase === 'imgReveal' ? S.iq.ansImg : S.iq.img), answer: S.phase === 'imgReveal' ? shown(S.iq.a) : null, imgs: S.phase !== 'imgReveal' ? S.iq.pics.slice(0, S.iq.shown).map(f => IMG_DIR + f) : null, ...imgCat() } : null,
     left: inQ ? Math.max(QSEC * 1000 - (now - S.qStart), 0) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (now - S.qStart), 0) : 0,
     voted: isVote ? Object.keys(S.votes).length : 0, vres: S.phase === 'voteReveal' ? S.vres : null,   // 선택 결과(집계)는 공개 전에는 보내지 않아요
     raceLeft: S.phase === 'race' ? Math.max(RACE_SEC * 1000 - elapsed, 0) : 0,
@@ -239,7 +250,7 @@ function nextVote() { if (S.phase !== 'voteReveal') return; if (S.vi >= VS.lengt
 function imgNext() {
   if (free()) return startImg();
   if (S.phase === 'img' && Date.now() < S.imgShowAt) return;   // 카테고리 보여주는 중에는 기다려요
-  if (S.phase === 'img' && S.iq.hint && !S.iq.hintShown) { S.iq.hintShown = true; io.emit('phase', phaseView()); return push(true); }   // 어려운 문제: 힌트 사진 한 장 더
+  if (S.phase === 'img' && S.iq.shown < S.iq.pics.length) { S.iq.shown++; io.emit('phase', phaseView()); return push(true); }   // 정답자가 없으면 힌트 사진을 한 장 더
   if (S.phase === 'img' || S.phase === 'imgWon') return revealImg();
   if (S.phase === 'imgReveal') return S.ii >= IMGS.length ? endGame() : askImg();
 }
@@ -250,7 +261,8 @@ function startImg() {
 }
 function askImg() {
   const c = IMGS[S.ii++];
-  S.iq = { img: imgFile(c.img), ansImg: ansFile(c), a: c.a, practice: !!c.practice, cat: String(c.cat || ''), hint: c.hint ? imgFile(c.hint) : null, hintShown: false }; S.ik++; S.correct = {}; S.winner = null; S.awards = []; S.phase = 'img';
+  const pics = picsOf(c);
+  S.iq = { img: pics[0], pics, shown: 1, ansImg: ansOf(c), a: c.a, practice: !!c.practice, cat: String(c.cat || '') }; S.ik++; S.correct = {}; S.winner = null; S.awards = []; S.phase = 'img';
   S.imgShowAt = Date.now() + (S.iq.cat ? IMG_CAT_SEC * 1000 : 0); S.qStart = S.imgShowAt;   // 카테고리를 먼저 보여주고, 사진은 잠시 뒤에
   const g = ++S.gen; clearTimeout(S.timer);
   io.emit('phase', phaseView()); push(true);
@@ -260,7 +272,7 @@ function askImg() {
 }
 function imgCat() {   // 이미지 문제의 카테고리와 "아직 사진 공개 전인지"
   const left = Math.max((S.imgShowAt || 0) - Date.now(), 0);
-  return { cat: S.iq ? S.iq.cat : '', hidden: S.phase === 'img' && left > 0, showIn: left, hasHint: !!(S.iq && S.iq.hint), hintShown: !!(S.iq && S.iq.hintShown) };
+  return { cat: S.iq ? S.iq.cat : '', hidden: S.phase === 'img' && left > 0, showIn: left, picNo: S.iq ? S.iq.shown : 0, picTotal: S.iq ? S.iq.pics.length : 0, hintLeft: S.iq ? S.iq.pics.length - S.iq.shown : 0 };
 }
 function revealImg() {
   S.phase = 'imgReveal';
@@ -322,7 +334,7 @@ function rules(g) {
     IMG_OFFLINE ? '정답을 알면 손을 들고 크게 외쳐요!' : '정답을 휴대폰에 입력해요 · 제한시간 없음',
     `가장 먼저 맞힌 1명만 ${IMG_POINTS}점!`,
     IMGS.some(c => c.cat) ? `<카테고리>가 먼저 나오고 ${IMG_CAT_SEC}초 뒤에 사진이 공개돼요 · 총 ${mainImg}문제` : PRACTICE_N ? `연습 문제 ${PRACTICE_N}개로 먼저 해 보고, 본 게임 ${mainImg}문제` : `총 ${mainImg}문제`,
-    ...(IMGS.some(c => c.hint) ? ['어려운 문제는 관리자가 힌트 사진을 한 장 더 보여줘요 👀'] : [])];
+    ...(IMGS.some(c => picsOf(c).length > 1) ? ['못 맞히면 힌트 사진이 한 장씩 더 · 맞히면 바로 정답 공개!'] : [])];
   if (g === 'vote') return [
     '두 가지 중 하나를 휴대폰에서 골라요',
     `사람들이 더 적게 고른 쪽(소수파)이 정답! ${VOTE_POINTS}점`,
@@ -416,7 +428,7 @@ io.on('connection', s => {
     const g = inImg ? (S.iq.practice ? 0 : IMG_POINTS) : QUIZ_BASE + Math.max(QUIZ_SPEED_MAX - Object.keys(S.correct).length * QUIZ_SPEED_STEP, 0);   // 기본 점수 + 빨리 맞힌 순서 추가 점수
     if (!S.winner) S.winner = me.name;
     me.score += g; S.correct[me.id] = g; cb(true);                 // 점수는 관리자 화면에만 보여요
-    if (inImg) { S.phase = 'imgWon'; io.emit('phase', phaseView()); push(true); }   // 모든 화면에 "정답자가 나왔어요"
+    if (inImg) return revealImg();   // 이미지 게임: 누군가 맞히면 바로 정답 공개
     else push();
   });
   s.on('vote', (c, cb) => {   // 시간 안에는 마음이 바뀌면 다시 눌러 바꿀 수 있어요

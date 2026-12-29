@@ -162,7 +162,7 @@ function startQ(d) {
 s.on('phase', d => {
   phase = d.phase; showPoster();
   if (d.locked) { $('rn').hidden = true; $('rnf').hidden = true; } else $('rn').hidden = false;   // 게임이 한 번 시작되면 이름 바꾸기를 숨겨요
-  $('ver').textContent = `화면 v26 · 서버 ${d.v || '?'}`;
+  $('ver').textContent = `화면 v27 · 서버 ${d.v || '?'}`;
   if (!joined) return show('join');
   if (d.phase === 'intro' && d.intro) {   // 게임 준비 화면: 이번 게임과 규칙
     show('intro'); const t = d.intro;
@@ -216,7 +216,7 @@ function startImg(d) {
   $('ians').disabled = idone || !!d.q.hidden;   // 사진이 공개되기 전에는 입력할 수 없어요
   if (d.q.hidden) $('imsg').textContent = `잠시 뒤 큰 화면에 사진이 나와요! (${Math.ceil(d.q.showIn / 1000)}초)`;
   else if (/^잠시 뒤/.test($('imsg').textContent)) { $('imsg').textContent = ''; $('ians').focus(); }
-  if (d.q.hintShown && !idone && !/^오답/.test($('imsg').textContent)) $('imsg').textContent = '💡 힌트 사진이 나왔어요! 큰 화면을 보세요';
+  if (d.q.picNo > 1 && !idone && !/^오답/.test($('imsg').textContent)) $('imsg').textContent = `💡 힌트 사진이 나왔어요! (${d.q.picNo}/${d.q.picTotal}) 큰 화면을 보세요`;
   $('icard').hidden = !d.q.img; $('iqf').hidden = !!d.q.offline;
   $('inote').textContent = d.q.offline ? '정답은 말로 외쳐 주세요! 🙋' : '큰 화면을 보고 맞혀 보세요!';
   $('inote').hidden = !!d.q.img && !d.q.offline;
