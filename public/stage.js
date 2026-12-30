@@ -215,7 +215,7 @@ function render(d) {
     const main = d.phase !== 'imgReveal' && d.q.imgs && d.q.imgs[0] || d.q.img;   // 지금 보여줄 큰 사진 (한 장씩 바뀌는 문제는 현재 힌트)
     if ($('sImg').dataset.u !== main) { $('sImg').dataset.u = main; $('sImg').src = main; }
     $('sBig').textContent = d.phase === 'imgReveal' ? d.q.answer : d.phase === 'imgWon' ? '🎉 정답자 등장!' : '';
-    if (d.phase === 'imgReveal' && !d.offline) $('sWin').textContent = d.winner ? '🥇 정답자\n' + d.winner : '정답자가 없었어요';
+    if (d.phase === 'imgReveal' && !d.offline) $('sWin').textContent = d.winner ? '🎉 정답자가 나왔어요!' : '정답자가 없었어요';   // 이미지 게임: 누가 맞혔는지는 공개하지 않아요
     $('sNote').textContent = d.offline
       ? (d.phase === 'img' ? '정답을 말로 외쳐 주세요! (제한시간 없음)' : d.awards.length ? '🥇 득점: ' + d.awards.map(a => a.name).join(', ') : '정답이 공개됐어요')
       : d.phase === 'imgReveal' ? '' : d.phase === 'imgWon' ? '곧 정답을 공개해요' : '정답을 입력해 주세요! (제한시간 없음)';

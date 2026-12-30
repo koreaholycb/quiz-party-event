@@ -65,7 +65,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v30';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v31';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -77,6 +77,7 @@ const S = { phase: 'idle', players: {}, qi: 0, qn: 0, q: null, qStart: 0, correc
 const norm = s => String(s).replace(/\s/g, '').toLowerCase();
 const shown = a => a.filter(x => !x.startsWith('~')).join(' / ');
 const list = () => Object.values(S.players);
+const bots = () => list().filter(p => p.bot);   // 리허설용 테스트 참가자
 const ranked = () => list().sort((a, b) => b.score - a.score);
 const free = () => ['idle', 'ready', 'gameEnd', 'finalRank'].includes(S.phase);   // ready: 입장 완료 화면
 const top5 = () => list().filter(p => p.taps > 0).sort((a, b) => b.taps - a.taps).slice(0, 5);
@@ -110,7 +111,7 @@ function push(force) {
     correctN: Object.keys(S.correct).length, winner: S.winner, firstOnly: isImg ? true : QUIZ_FIRST_ONLY,
     offline: IMG_OFFLINE, awards: isImg ? S.awards : [], practice: isImg && !!S.iq.practice, imgTodo: IMG_TODO,
     online: o.filter(p => p.sid).length, total: o.length,
-    board: o.slice(0, 300).map(p => ({ id: p.id, name: p.name, score: p.score, gain: p.score - p.mark, on: !!p.sid })),
+    board: o.slice(0, 300).map(p => ({ id: p.id, name: p.name, score: p.score, gain: p.score - p.mark, on: !!p.sid, bot: !!p.bot })), bots: bots().length,
     raceTop: showTop ? top5().map(p => ({ id: p.id, name: p.name, taps: p.taps })) : [],
     raceRes: S.phase === 'raceEnd' ? S.raceRes : [],
     rankStep: S.rankStep, draws: S.draws, drawN: drawTarget(), drawCur: S.drawCur && { n: S.drawCur.n, shown: S.drawCur.shown, name: S.drawCur.name, score: S.drawCur.score },
@@ -119,7 +120,7 @@ function push(force) {
   };
   io.to('admin').emit('admin', d);
   // 빔프로젝터 화면에는 참가자 고유번호(id) 대신 가린 값을 보내요 (id를 알면 그 사람인 척 접속할 수 있어서)
-  io.to('screen').emit('admin', { ...d, awards: [], raceRes: [], drawCur: d.drawCur && !d.drawCur.shown ? { ...d.drawCur, name: null, score: null } : d.drawCur,   // 이름은 공개할 때까지 큰 화면에 보내지 않아요
+  io.to('screen').emit('admin', { ...d, awards: [], raceRes: [], winner: IMG_PH.includes(S.phase) && d.winner ? '?' : d.winner, drawCur: d.drawCur && !d.drawCur.shown ? { ...d.drawCur, name: null, score: null } : d.drawCur,   // 이름은 공개할 때까지 큰 화면에 보내지 않아요
     board: d.board.map(p => ({ ...p, id: mask(p.id) })), raceTop: d.raceTop.map(p => ({ ...p, id: mask(p.id) })) });
 }
 const mask = id => crypto.createHash('sha256').update('screen:' + id).digest('hex').slice(0, 12);
@@ -242,6 +243,8 @@ function askVote() {
   const g = ++S.gen;
   io.emit('phase', phaseView()); push(true);
   clearTimeout(S.timer); S.timer = setTimeout(() => { if (g === S.gen) { S.phase = 'voteWait'; io.emit('phase', phaseView()); push(true); } }, VOTE_SEC * 1000);
+  const lean = Math.random();   // 테스트 참가자: 문제마다 한쪽으로 조금 쏠리게 아무거나 골라요
+  bots().forEach(p => setTimeout(() => { if (g === S.gen && S.phase === 'vote') { S.votes[p.id] = Math.random() < lean ? 'A' : 'B'; push(); } }, 400 + Math.random() * (VOTE_SEC * 1000 - 900)));
 }
 function revealVote() {
   if (S.phase !== 'voteWait') return;
@@ -302,6 +305,7 @@ function startRace() {
   S.timer = setTimeout(() => {
     if (g !== S.gen) return;
     S.phase = 'race'; S.raceStart = Date.now(); io.emit('phase', phaseView()); push(true);
+    const bt = setInterval(() => { if (g !== S.gen || S.phase !== 'race') return clearInterval(bt); bots().forEach(p => { p.taps += Math.floor(Math.random() * (p.speed || 3)) + 1; }); push(); }, 300);   // 테스트 참가자도 달려요
     S.timer = setTimeout(() => { if (g === S.gen) endRace(); }, RACE_SEC * 1000);
   }, 3000);
 }
@@ -495,6 +499,16 @@ io.on('connection', s => {
     io.emit('phase', phaseView()); push(true);
     if (typeof cb === 'function') cb({ ok: 1, n });
   });
+  A('addBots', n => {   // 리허설용 테스트 참가자 (점수는 아무렇게나, 다수결은 아무거나 고르고 달리기도 달려요)
+    n = Math.max(1, Math.min(Math.floor(Number(n)) || 20, 100));
+    let k = bots().length;
+    for (let i = 0; i < n; i++) {
+      k++; const id = 'bot-' + crypto.randomBytes(6).toString('hex'), score = Math.floor(Math.random() * 61) * 5;
+      S.players[id] = { id, name: '테스트' + k, score, mark: score, taps: 0, last: 0, sid: null, bot: true, speed: 2 + Math.floor(Math.random() * 4) };
+    }
+    push(true);
+  });
+  A('removeBots', () => { bots().forEach(p => delete S.players[p.id]); push(true); });
   A('resetAll', () => { list().forEach(p => p.sid && io.to(p.sid).emit('kicked')); S.players = {}; S.qn = 0; S.qi = 0; S.gi = 0; S.started = false; S.lobbyDone = false; toIdle(); });
 });
 

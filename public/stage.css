@@ -264,3 +264,4 @@ li.off{opacity:.5}
 #show #rankcard.is-draw .dr-name{font-size:clamp(80px,10vw,210px)}
 #show #rankcard.is-draw .dr-chips{margin-top:4vh}
 #show #rankcard.is-draw .dr-chip{font-size:clamp(24px,2.4vw,46px)}
+.stage.is-imgrev #sWin::first-line{font-size:inherit;color:inherit}
