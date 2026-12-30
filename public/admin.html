@@ -36,9 +36,19 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
 #rankTools .steps button.on{outline:3px solid #1f6b55}
 #rfI{width:120px;margin:0}
 #rfMine{font-size:20px;font-weight:700;min-height:1.4em;margin-top:8px}
-#drI{width:120px;margin:0}
-#drMine{font-size:18px;font-weight:700;margin-top:8px}
-#drMine span{display:inline-block;margin:2px 6px 2px 0;padding:2px 10px;border-radius:99px;background:#fff4cc}
+/* 행운의 등수 뽑기 (최종 순위): 진행 버튼 바로 위에 크게 */
+#drawBox{border:2px solid #d9a43a;border-radius:16px;padding:14px;margin:0 0 12px;background:#fffaf0}
+.dr-head{display:flex;justify-content:space-between;align-items:baseline;font-size:20px;margin-bottom:10px}
+#drLeft{font-weight:700;color:#a3141a}
+.dr-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#drI{width:150px;margin:0;font-size:38px;font-weight:800;text-align:center;padding:8px 10px}
+.dr-unit{font-size:28px;font-weight:800}
+#drGo{font-size:22px;padding:14px 22px;flex:1;min-width:160px}
+#drRand{font-size:18px;padding:12px 14px}
+#drNow{margin-top:12px;font-size:24px;font-weight:800;min-height:1.3em}
+#drNow .wait{color:#a3141a}#drNow .who{color:#1f6b55}
+#drMine{font-size:18px;font-weight:700;margin-top:10px}
+#drMine span{display:inline-block;margin:3px 6px 3px 0;padding:4px 12px;border-radius:99px;background:#fff4cc;border:1px solid #e9c873}
 #mini li{padding:6px 10px;margin-bottom:4px}
 #mini .g2{color:#1f6b55;font-size:14px;margin-left:6px}
 @media(max-width:900px){.cols{grid-template-columns:1fr}}
@@ -69,6 +79,18 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
   <div class="card" id="ctl">
     <p id="now"></p>
     <p id="hintTxt"></p>
+    <div id="drawBox" hidden>
+      <div class="dr-head"><b id="drTitle">🎁 행운의 등수 뽑기</b><span id="drLeft"></span></div>
+      <div class="dr-row">
+        <input id="drI" type="number" min="4" inputmode="numeric" placeholder="등수" aria-label="뽑을 등수">
+        <span class="dr-unit">등</span>
+        <button id="drGo">이 등수 뽑기</button>
+        <button id="drRand" class="g" title="아직 안 뽑은 4등 이하 등수 중 하나를 골라 넣어요">🎲 랜덤</button>
+      </div>
+      <div id="drNow"></div>
+      <p class="mut" id="drHelp" style="margin:6px 0 0"></p>
+      <div id="drMine"></div>
+    </div>
     <button id="go">진행 ▶</button>
     <div class="sub-row">
       <button id="sk" class="g">⏭ 건너뛰기</button>
@@ -76,7 +98,7 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
       <button id="aw" class="g" hidden>점수 주기 ▾</button>
     </div>
     <div class="games" id="games"></div>
-    <p class="mut" style="margin-top:10px"><kbd>Space</kbd> 키를 눌러도 진행돼요 · 게임 이름 아래 버튼으로 원하는 게임을 바로 시작할 수 있어요</p>
+    <p class="mut" id="kbdHint" style="margin-top:10px"><kbd>Space</kbd> 키를 눌러도 진행돼요 · 게임 이름 아래 버튼으로 원하는 게임을 바로 시작할 수 있어요</p>
   </div>
   <div class="card" id="rankTools" hidden>
     <div class="panel-t"><h3>🏆 최종 순위 발표</h3></div>
@@ -87,16 +109,6 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
       <button data-step="3" class="g">행운 추첨</button>
       <button data-step="4" class="g">1등</button>
       <button data-step="5" class="g">전체 순위</button>
-    </div>
-    <div id="drawBox" hidden>
-      <div class="row">
-        <b id="drTitle">🎁 행운의 등수 뽑기</b>
-        <input id="drI" type="number" min="4" placeholder="예: 27" aria-label="뽑을 등수">
-        <button id="drRand" class="g" title="아직 안 뽑은 4등 이하 등수 중 하나를 골라 넣어요">🎲 랜덤</button>
-        <button id="drGo">이 등수 뽑기</button>
-      </div>
-      <p class="mut" id="drHelp" style="margin:6px 0 0"></p>
-      <div id="drMine"></div>
     </div>
     <div class="row" id="findBox">
       <b>등수 찾기</b>
@@ -199,7 +211,7 @@ function goState(d) {   // 진행 버튼의 이름과 눌러도 되는지
       if (d.rankStep === 3) {   // 행운의 등수 추첨
         const c = d.drawCur;
         if (c && !c.shown) return [`${c.n}등 이름 공개 ▶`, false];
-        if (d.draws.length < d.drawN) return [`아래에서 행운의 등수를 골라 주세요 (${d.draws.length}/${d.drawN})`, true];
+        if (d.draws.length < d.drawN) return [`↑ 위에서 행운의 등수를 골라 주세요 (${d.draws.length}/${d.drawN})`, true];
         return ['1등 발표 🥇', false];
       }
       return [['3등 발표 ▶', '2등 발표 ▶', '행운의 등수 추첨 시작 🎁', '', '전체 순위 보기 ▼', '발표 끝 (아래에서 등수 찾기)'][Math.min(d.rankStep, 5)], d.rankStep >= 5];
@@ -259,7 +271,8 @@ s.on('admin', d => {
   $('cn').textContent = `접속 ${d.online}명 / 등록 ${d.total}명`;
   const gs = goState(d); $('go').textContent = gs[0]; $('go').disabled = gs[1];
   $('now').textContent = nowText(d);
-  $('hintTxt').textContent = d.phase === 'finalRank' && d.rankStep >= 4 ? '발표가 끝났어요. 아래 "최종 순위 발표"에서 등수를 찾아 큰 화면에 보여줄 수 있어요.'
+  $('hintTxt').textContent = d.phase === 'finalRank' && d.rankStep === 3 ? '바로 아래 칸에 등수를 넣고 "이 등수 뽑기" → 진행 버튼으로 이름 공개 (Enter 키로 이어서 할 수 있어요)'
+    : d.phase === 'finalRank' && d.rankStep >= 5 ? '발표가 끝났어요. 아래 "최종 순위 발표"에서 등수를 찾아 큰 화면에 보여줄 수 있어요.'
     : gs[1] ? '진행 중이에요. 끝나면 버튼이 다시 켜져요.' : '아래 버튼을 누르면 → ' + gs[0].replace(/[▶✔🏆🥇▼]/g, '').trim();
   $('sk').title = inGame(d) ? '지금 게임을 바로 끝내고 쉬는 시간으로 넘어가요 (얻은 점수는 남아요)' : '다음 차례 게임을 건너뛰어요';
   $('sp').disabled = !inGame(d);
@@ -268,19 +281,25 @@ s.on('admin', d => {
   $('sk').textContent = playing ? '⏭ 이 게임 건너뛰기' : d.nextGame ? `⏭ 다음 게임(${d.nextGame}) 건너뛰기` : '⏭ 건너뛸 게임이 없어요';
   renderGames(d);
   renderMine(d);
-  $('rankTools').hidden = !isRank;
+  $('rankTools').hidden = !isRank; if (!isRank) { $('games').hidden = $('kbdHint').hidden = false; $('drawBox').hidden = true; }
   if (isRank) {
     document.querySelectorAll('#rankTools .steps button').forEach(b => b.classList.toggle('on', Number(b.dataset.step) === d.rankStep));
     const n = d.find, p = n && d.board[n - 1];
     $('rfMine').textContent = n ? (p ? `큰 화면에 표시 중: 🎁 ${n}등 · ${p.name} (${p.score}점)` : `${n}등은 없어요 (참가자 ${d.board.length}명)`) : '';
     const drawing = d.rankStep === 3, c = d.drawCur;
-    $('drawBox').hidden = !drawing; $('findBox').hidden = d.rankStep < 5; $('rfMine').hidden = d.rankStep < 5;
+    $('drawBox').hidden = !drawing;
+    $('games').hidden = $('kbdHint').hidden = true;   // 최종 순위 중에는 게임 카드를 숨겨요
+    $('findBox').hidden = d.rankStep < 5; $('rfMine').hidden = d.rankStep < 5;
     if (drawing) {
       const busy = c && !c.shown, done = d.draws.length >= d.drawN;
-      $('drTitle').textContent = `🎁 행운의 등수 뽑기 (${d.draws.length}/${d.drawN})`;
+      $('drTitle').textContent = '🎁 행운의 등수 뽑기'; $('drLeft').textContent = `${d.draws.length} / ${d.drawN}명`;
+      $('drNow').innerHTML = busy ? `큰 화면: <span class="wait">${c.n}등! ???</span> → 진행을 누르면 <span class="who">${esc(c.name)}</span> 공개`
+        : c ? `방금 공개: ${c.n}등 <span class="who">${esc(c.name)}</span>` : '';
       $('drGo').disabled = $('drRand').disabled = $('drI').disabled = busy || done;
-      $('drHelp').textContent = done ? '다 뽑았어요! 진행 버튼으로 1등을 발표하세요' : busy ? `큰 화면에 "${c.n}등!"이 떠 있어요 · 진행 버튼을 누르면 이름이 공개돼요 (${c.name})` : `4등 ~ ${d.board.length}등 중에서 골라 주세요`;
+      $('drHelp').textContent = done ? '다 뽑았어요! 진행 버튼으로 1등을 발표하세요' : busy ? '' : `4등 ~ ${d.board.length}등 중에서 골라 주세요`;
       $('drMine').innerHTML = d.draws.map(x => `<span>${x.n}등 ${esc(x.name)}</span>`).join('');
+      if (drWasBusy && !busy && !done) setTimeout(() => $('drI').focus(), 50);   // 이름을 공개하면 다시 등수 칸으로
+      drWasBusy = !!busy;
     }
   }
   const showAw = isImg && d.offline; $('aw').hidden = !showAw; $('awardcard').hidden = !(showAw && awardOpen); if (showAw && awardOpen) renderAward();
@@ -308,7 +327,8 @@ $('games').onclick = e => {
 $('mr').onclick = () => { if (confirm('게임 순서를 처음(첫 게임)부터 다시 시작할까요?')) s.emit('restartOrder'); };
 document.querySelectorAll('#rankTools .steps button').forEach(b => b.onclick = () => s.emit('rankStep', Number(b.dataset.step)));
 $('rfShow').onclick = () => { const n = parseInt($('rfI').value, 10); if (n >= 1) { s.emit('find', n); if (last && last.rankStep < 5) s.emit('rankStep', 5); } };
-$('drGo').onclick = () => { const n = parseInt($('drI').value, 10); if (!n) return; s.emit('draw', n, r => { if (r && r.err) alert(r.err); else $('drI').value = ''; }); };
+$('drGo').onclick = () => { const n = parseInt($('drI').value, 10); if (!n) return; s.emit('draw', n, r => { if (r && r.err) { alert(r.err); $('drI').focus(); } else { $('drI').value = ''; setTimeout(() => $('go').focus(), 100); } }); };   // 뽑은 뒤 Enter 를 한 번 더 누르면 이름 공개
+let drWasBusy = false;
 $('drI').onkeydown = e => { if (e.key === 'Enter') $('drGo').click(); };
 $('drRand').onclick = () => {   // 아직 안 뽑은 4등 이하 등수 중 하나
   if (!last) return; const taken = new Set(last.draws.map(x => x.n)), pool = [];
