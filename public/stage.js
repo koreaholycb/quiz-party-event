@@ -189,7 +189,7 @@ function render(d) {
   $('sPoster').hidden = !ready; if (ready && !$('sPoster').src) $('sPoster').src = '/poster.jpg'; $('stage').classList.toggle('is-intro', d.phase === 'intro');
   $('stage').classList.toggle('is-quiz', ['quiz', 'quizWait', 'quizReveal'].includes(d.phase));   // 초성 퀴즈: 글씨를 크게
   $('stage').classList.toggle('is-vote', ['vote', 'voteWait', 'voteReveal'].includes(d.phase));   // 다수결: 글씨를 크게
-  const imgCat = d.phase === 'img' && d.q && d.q.hidden;   // 카테고리 먼저 보여주는 3초
+  const imgCat = (d.phase === 'img' || d.phase === 'quiz') && d.q && d.q.hidden;   // 카테고리 먼저 보여주는 3초 (이미지 게임·초성 퀴즈)
   $('stage').classList.toggle('is-imgcat', !!imgCat);
   $('stage').classList.toggle('is-img', !imgCat && (d.phase === 'img' || d.phase === 'imgWon'));   // 이미지 문제: 사진만 크게
   $('stage').classList.toggle('is-imgrev', d.phase === 'imgReveal');                   // 정답 공개: 왼쪽 사진 + 오른쪽 정답·정답자
@@ -202,14 +202,18 @@ function render(d) {
   }
   if (ready) { $('sHint').textContent = '입장 완료!'; $('sBig').textContent = `${d.total}명이 함께해요`; $('sNote').textContent = '잠시 후 첫 번째 게임을 시작합니다'; }
   if (d.phase === 'idle') { $('sBig').innerHTML = '<img class="big-logo" src="/brand/hi-arcade-logo-dark-web.webp" alt="2026 제1회 HI 오락실">'; $('sNote').textContent = d.nextGame ? `곧 시작해요! 첫 게임: ${d.nextGame}` : '곧 시작해요!'; }
-  if (['quiz', 'quizWait', 'quizReveal'].includes(d.phase)) $('sBig').style.setProperty('--n', Math.max([...(d.phase === 'quizReveal' ? d.q.answer : d.q.q)].length, 2));   // 글자 수에 맞춰 화면 폭을 넘지 않게
+  if (['quiz', 'quizWait', 'quizReveal'].includes(d.phase)) $('sBig').style.setProperty('--n', Math.max([...((d.phase === 'quizReveal' ? d.q.answer : d.q.q) || '')].length, 2));   // 글자 수에 맞춰 화면 폭을 넘지 않게
   if (d.phase === 'quiz') { $('sBig').textContent = d.q.q; $('sNote').textContent = '정답을 입력해 주세요!'; }
+  if (d.phase === 'quiz' && d.q.hidden) {   // 초성 공개 전: 카테고리와 남은 초
+    const k = 'quiz' + d.qn; if (catKey !== k) { catKey = k; catAt = Date.now() + d.q.showIn; }
+    $('sHint').textContent = '이번 문제는'; $('sBig').textContent = `<${d.q.hint}>`; catTick('문제');
+  }
   if (d.phase === 'quizWait') { $('sBig').textContent = d.q.q; $('sNote').textContent = '시간 종료! 곧 정답을 공개해요'; }
   if (d.phase === 'quizReveal') { $('sBig').textContent = d.q.answer; $('sWin').textContent = d.winner ? '🥇 가장 빨리 맞힌 사람: ' + d.winner : '아무도 맞히지 못했어요'; $('sNote').textContent = d.correctN ? `${d.correctN}명이 맞혔어요` : ''; }
   if (isImg) {
     const main = d.phase !== 'imgReveal' && d.q.imgs && d.q.imgs[0] || d.q.img;   // 지금 보여줄 큰 사진 (한 장씩 바뀌는 문제는 현재 힌트)
     if ($('sImg').dataset.u !== main) { $('sImg').dataset.u = main; $('sImg').src = main; }
-    $('sBig').textContent = d.phase === 'imgReveal' ? d.q.answer : d.phase === 'imgWon' ? '🎉 정답자 등장!' : d.q.one && d.q.picNo > 1 ? `💡 힌트 ${d.q.picNo - 1}` : '';
+    $('sBig').textContent = d.phase === 'imgReveal' ? d.q.answer : d.phase === 'imgWon' ? '🎉 정답자 등장!' : '';
     if (d.phase === 'imgReveal' && !d.offline) $('sWin').textContent = d.winner ? '🥇 정답자\n' + d.winner : '정답자가 없었어요';
     $('sNote').textContent = d.offline
       ? (d.phase === 'img' ? '정답을 말로 외쳐 주세요! (제한시간 없음)' : d.awards.length ? '🥇 득점: ' + d.awards.map(a => a.name).join(', ') : '정답이 공개됐어요')
@@ -222,7 +226,7 @@ function render(d) {
     }
   }
   if (isVote) drawVote(d);
-  if ((d.phase === 'quiz' || d.phase === 'vote') && lastQn !== d.phase + d.qn) {
+  if ((d.phase === 'quiz' || d.phase === 'vote') && !(d.q && d.q.hidden) && lastQn !== d.phase + d.qn) {   // 제한시간 막대 (초성은 공개된 뒤부터)
     lastQn = d.phase + d.qn;
     const b = $('bar'); b.style.transition = 'none'; b.style.width = (d.left / (d.sec * 1000) * 100) + '%';
     requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = `width ${d.left}ms linear`; b.style.width = '0'; }));
@@ -252,8 +256,8 @@ function render(d) {
   }
 }
 let catKey = '', catAt = 0;
-const catTick = () => { $('sNote').textContent = `${Math.max(1, Math.ceil((catAt - Date.now()) / 1000))}초 뒤 사진이 공개돼요!`; };
-setInterval(() => { if (last && last.phase === 'img' && last.q && last.q.hidden) catTick(); }, 200);
+const catTick = (what = '사진이') => { $('sNote').textContent = `${Math.max(1, Math.ceil((catAt - Date.now()) / 1000))}초 뒤 ${what === '문제' ? '문제가' : what} 공개돼요!`; };
+setInterval(() => { if (last && (last.phase === 'img' || last.phase === 'quiz') && last.q && last.q.hidden) catTick(last.phase === 'quiz' ? '문제' : undefined); }, 200);
 setInterval(() => { if (last && last.phase === 'race') $('sBig').textContent = '🏃 ' + Math.max(0, Math.ceil((raceEndAt - Date.now()) / 1000)) + '초'; }, 200);
 
 window.Stage = { mount: el => { el.innerHTML = STAGE_HTML; }, render, get last() { return last; } };

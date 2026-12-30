@@ -49,6 +49,7 @@ app.use('/image-game', (req, res, next) => /\.(jpe?g|png|gif|webp|avif|svg)$/i.t
 // 게임 진행 순서: 'quiz'=초성 퀴즈, 'image'=이미지 게임, 'vote'=다수결 눈치 게임, 'race'=달리기. 순서를 바꾸거나 빼려면 여기만 고치세요.
 const GAME_ORDER = ['quiz', 'image', 'vote', 'race'];
 const GAME_NAMES = { quiz: '초성 퀴즈', image: '이미지 게임', vote: '다수결 눈치 게임', race: '달리기' };
+const QUIZ_CAT_SEC = 3;               // 초성 퀴즈: 카테고리를 먼저 보여주고 이 시간(초) 뒤에 초성 공개
 const QSEC = 12;                     // 초성 문제당 제한시간(초)
 const QUIZ_MAX = 10;                  // 0이면 questions.js 전체 출제, 숫자면 위에서부터 그 개수만 (리허설할 때 5 등으로)
 const QUIZ_FIRST_ONLY = false;       // 초성 퀴즈도 "최초 정답자 1명만 점수"로 하려면 true
@@ -63,7 +64,7 @@ const VOTE_SEC = 6;                  // 다수결 눈치 게임: 문제당 선�
 const VOTE_POINTS = 10;              // 다수결 눈치 게임: 소수파(더 적게 고른 쪽)가 받는 점수 (동수면 양쪽 모두 받아요)
 const VOTE_MAX = 0;                  // 0이면 votes.js 전체, 숫자면 위에서부터 그 개수만
 const IMG_DIR = '/image-game/';
-const VERSION = 'v28';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
+const VERSION = 'v29';                // 화면 구석에 표시돼요 (올린 파일이 제대로 적용됐는지 확인용)
 const RACE_SEC = 15;                 // 달리기는 15초 고정
 const RACE_HIDE = 5;                 // 달리기 시작 후 이 시간(초) 동안은 관리자 화면에 아무것도 보여주지 않아요
 const RACE_PRIZES = [80, 60, 40, 20, 10];   // 달리기: 터치 많이 한 순서대로 1~5등 점수 (6등부터는 0점, 터치 수가 같으면 같은 등수)
@@ -83,10 +84,10 @@ const IMG_PH = ['img', 'imgWon', 'imgReveal'];
 const imgNo = () => S.iq && S.iq.practice ? S.ik : S.ik - PRACTICE_N;   // 연습 문제는 1·2번, 본 문제는 1~20번으로 세요
 const phaseView = () => ({
   v: VERSION, phase: S.phase, locked: S.started, intro: introView(), qn: IMG_PH.includes(S.phase) ? imgNo() : VOTE_PH.includes(S.phase) ? S.vn : S.qn, sec: VOTE_PH.includes(S.phase) ? VOTE_SEC : QSEC,
-  q: ['quiz', 'quizWait'].includes(S.phase) ? { hint: S.q.hint, q: S.q.q }
+  q: ['quiz', 'quizWait'].includes(S.phase) ? { hint: S.q.hint, q: quizHidden() ? null : S.q.q, hidden: quizHidden(), showIn: Math.max(S.qStart - Date.now(), 0) }
     : ['vote', 'voteWait'].includes(S.phase) ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
     : ['img', 'imgWon'].includes(S.phase) ? { img: IMG_ON_PHONE ? IMG_DIR + S.iq.img : null, offline: IMG_OFFLINE, k: S.ik, practice: !!S.iq.practice, ...imgCat() } : null,
-  left: S.phase === 'quiz' ? Math.max(QSEC * 1000 - (Date.now() - S.qStart), 0) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (Date.now() - S.qStart), 0) : 0,
+  left: S.phase === 'quiz' ? Math.min(Math.max(QSEC * 1000 - (Date.now() - S.qStart), 0), QSEC * 1000) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (Date.now() - S.qStart), 0) : 0,
 });
 
 let pushedAt = 0;
@@ -98,10 +99,10 @@ function push(force) {
   const d = {
     v: VERSION, phase: S.phase, qn: isImg ? imgNo() : isVote ? S.vn : S.qn, qTotal: isImg ? IMGS.length - PRACTICE_N : isVote ? VS.length : QS.length, lastQ: isImg ? S.ii >= IMGS.length : isVote ? S.vi >= VS.length : S.qi >= QS.length,
     sec: isVote ? VOTE_SEC : QSEC, raceSec: RACE_SEC, raceHide: RACE_HIDE,
-    q: hasQ ? { hint: S.q.hint, q: S.q.q, answer: S.phase === 'quizReveal' ? shown(S.q.a) : null }
+    q: hasQ ? { hint: S.q.hint, q: quizHidden() ? null : S.q.q, answer: S.phase === 'quizReveal' ? shown(S.q.a) : null, hidden: quizHidden(), showIn: Math.max(S.qStart - now, 0) }
       : isVote ? { q: S.vq.q, a: S.vq.a, b: S.vq.b }
       : isImg ? { img: IMG_DIR + (S.phase === 'imgReveal' ? S.iq.ansImg : S.iq.img), answer: S.phase === 'imgReveal' ? shown(S.iq.a) : null, imgs: S.phase !== 'imgReveal' ? (S.iq.one ? [S.iq.pics[S.iq.shown - 1]] : S.iq.pics.slice(0, S.iq.shown)).map(f => IMG_DIR + f) : null, one: !!S.iq.one, ...imgCat() } : null,
-    left: inQ ? Math.max(QSEC * 1000 - (now - S.qStart), 0) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (now - S.qStart), 0) : 0,
+    left: inQ ? Math.min(Math.max(QSEC * 1000 - (now - S.qStart), 0), QSEC * 1000) : S.phase === 'vote' ? Math.max(VOTE_SEC * 1000 - (now - S.qStart), 0) : 0,
     voted: isVote ? Object.keys(S.votes).length : 0, vres: S.phase === 'voteReveal' ? S.vres : null,   // 선택 결과(집계)는 공개 전에는 보내지 않아요
     raceLeft: S.phase === 'race' ? Math.max(RACE_SEC * 1000 - elapsed, 0) : 0,
     raceElapsed: elapsed,
@@ -172,11 +173,18 @@ function startQuiz() {
 }
 function ask() {
   const c = QS[S.qi++];
-  S.q = { hint: c[0], q: c[1], a: c[2] }; S.qn++; S.correct = {}; S.winner = null; S.qStart = Date.now(); S.phase = 'quiz';
+  S.q = { hint: c[0], q: c[1], a: c[2] }; S.qn++; S.correct = {}; S.winner = null; S.phase = 'quiz';
+  S.qStart = Date.now() + QUIZ_CAT_SEC * 1000;   // 카테고리를 먼저 보여주고, 초성과 제한시간은 그 뒤부터
   const g = ++S.gen;
   io.emit('phase', phaseView()); push(true);
-  clearTimeout(S.timer); S.timer = setTimeout(() => { if (g === S.gen) endQ(); }, QSEC * 1000);
+  clearTimeout(S.timer);
+  S.timer = setTimeout(() => {   // 초성 공개
+    if (g !== S.gen) return;
+    io.emit('phase', phaseView()); push(true);
+    S.timer = setTimeout(() => { if (g === S.gen) endQ(); }, QSEC * 1000);
+  }, QUIZ_CAT_SEC * 1000);
 }
+const quizHidden = () => S.phase === 'quiz' && Date.now() < S.qStart;   // 초성 퀴즈: 아직 카테고리만 보여주는 중
 function endQ() {   // 제한시간 종료: 정답은 아직 공개하지 않고, 관리자가 "정답 확인"을 누를 때까지 기다려요
   S.phase = 'quizWait';
   io.emit('phase', phaseView()); push(true);
@@ -326,7 +334,7 @@ function rules(g) {
   const mainImg = IMGS.length - PRACTICE_N;
   if (g === 'quiz') return [
     '큰 화면의 힌트와 초성을 보고 정답을 휴대폰에 입력해요',
-    `문제당 ${QSEC}초 · 총 ${QS.length}문제`,
+    `<카테고리>가 먼저 나오고 ${QUIZ_CAT_SEC}초 뒤에 초성 공개 · 문제당 ${QSEC}초 · 총 ${QS.length}문제`,
     QUIZ_FIRST_ONLY ? '가장 먼저 맞힌 1명만 점수를 받아요' : `빨리 맞힐수록 점수가 높아요 (가장 빠른 사람 ${QUIZ_BASE + QUIZ_SPEED_MAX}점 · 최소 ${QUIZ_BASE}점)`,
     '틀려도 시간 안에는 몇 번이든 다시 입력할 수 있어요'];
   if (g === 'image') return [
@@ -421,7 +429,7 @@ io.on('connection', s => {
     const inImg = S.phase === 'img', el = Date.now() - S.qStart;
     if (S.phase === 'imgWon') return cb('taken');                  // 이미 정답자가 나온 이미지 문제
     if (inImg && (IMG_OFFLINE || Date.now() < S.imgShowAt)) return cb('late');   // 현장 정답 방식이거나, 사진 공개 전                   // 현장 정답 방식에서는 폰 입력을 받지 않아요
-    if (!inImg && (S.phase !== 'quiz' || el > QSEC * 1000 + 300)) return cb('late');
+    if (!inImg && (S.phase !== 'quiz' || el < 0 || el > QSEC * 1000 + 300)) return cb('late');   // 초성 공개 전이거나 시간이 지났어요
     const cur = inImg ? S.iq : S.q;
     if (!cur.a.some(a => norm(a.replace(/^~/, '')) === norm(t))) return cb(false);
     if (!inImg && QUIZ_FIRST_ONLY && S.winner) return cb(false);   // 초성 퀴즈 최초 정답자 방식(선택)

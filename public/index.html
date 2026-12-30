@@ -153,16 +153,19 @@ s.on('connect', () => { if (L.qp_name) { $('nm').value = L.qp_name; join(); } })
 function startQ(d) {
   show('quiz');
   if (curQ !== d.qn) { curQ = d.qn; done = false; $('ans').value = ''; $('ans').disabled = false; $('msg').textContent = ''; }
-  $('top').textContent = `${d.qn}번째 문제`; $('hint').textContent = d.q.hint; $('qq').textContent = d.q.q;
-  const b = $('bar');
-  b.style.transition = 'none'; b.style.width = (d.left / (d.sec * 1000) * 100) + '%';
-  requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = `width ${d.left}ms linear`; b.style.width = '0'; }));
-  if (!done) $('ans').focus();
+  $('top').textContent = `${d.qn}번째 문제`; $('hint').textContent = d.q.hint;
+  const b = $('bar'), wait = !!d.q.hidden;   // 카테고리만 먼저 보여주는 3초: 초성과 입력은 잠시 뒤에
+  $('qq').textContent = wait ? '?' : d.q.q; $('ans').disabled = done || wait;
+  if (wait) $('msg').textContent = `잠시 뒤 문제가 나와요! (${Math.ceil(d.q.showIn / 1000)}초)`;
+  else if (/^잠시 뒤/.test($('msg').textContent)) $('msg').textContent = '';
+  b.style.transition = 'none'; b.style.width = wait ? '100%' : (d.left / (d.sec * 1000) * 100) + '%';
+  if (!wait) requestAnimationFrame(() => requestAnimationFrame(() => { b.style.transition = `width ${d.left}ms linear`; b.style.width = '0'; }));
+  if (!done && !wait) $('ans').focus();
 }
 s.on('phase', d => {
   phase = d.phase; showPoster();
   if (d.locked) { $('rn').hidden = true; $('rnf').hidden = true; } else $('rn').hidden = false;   // 게임이 한 번 시작되면 이름 바꾸기를 숨겨요
-  $('ver').textContent = `화면 v28 · 서버 ${d.v || '?'}`;
+  $('ver').textContent = `화면 v29 · 서버 ${d.v || '?'}`;
   if (!joined) return show('join');
   if (d.phase === 'intro' && d.intro) {   // 게임 준비 화면: 이번 게임과 규칙
     show('intro'); const t = d.intro;
