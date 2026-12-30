@@ -94,10 +94,11 @@ let drKey = '';
 function drawLucky(d) {   // 행운의 등수 추첨: "27등!" → (진행) → 이름 공개, 뽑힌 사람은 아래에 쌓여요
   const on = d.rankStep === 3; $('rkDraw').hidden = !on; $('rankcard').classList.toggle('is-draw', on);
   if (!on) return;
+  $('rkT').textContent = '🎁 행운의 등수 추첨!';   // 추첨 중에는 시상대를 숨기고 추첨 화면만 크게
   const c = d.drawCur, k = JSON.stringify([c, d.draws.length]);
   if (k === drKey) return; drKey = k;
   const done = d.draws.length >= d.drawN;
-  $('drLabel').textContent = done ? `🎉 행운의 주인공 ${d.drawN}명을 모두 뽑았어요!` : `🎁 행운의 등수 추첨 (${d.draws.length + (c && !c.shown ? 1 : 0)}/${d.drawN})`;
+  $('drLabel').textContent = done ? `🎉 행운의 주인공 ${d.drawN}명을 모두 뽑았어요!` : !c ? `오늘의 행운의 주인공 ${d.drawN}명! 곧 등수를 뽑아요` : `${d.draws.length + (c.shown ? 0 : 1)}번째 행운의 주인공 (${d.drawN}명 중)`;
   $('drCard').hidden = !c;
   if (c) {
     $('drN').textContent = `${c.n}등!`;
