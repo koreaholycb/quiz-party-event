@@ -210,7 +210,7 @@ function render(d) {
     $('sHint').textContent = '이번 문제는'; $('sBig').textContent = `<${d.q.hint}>`; catTick('문제');
   }
   if (d.phase === 'quizWait') { $('sBig').textContent = d.q.q; $('sNote').textContent = '시간 종료! 곧 정답을 공개해요'; }
-  if (d.phase === 'quizReveal') { $('sBig').textContent = d.q.answer; $('sWin').textContent = d.winner ? '🥇 가장 빨리 맞힌 사람: ' + d.winner : '아무도 맞히지 못했어요'; $('sNote').textContent = d.correctN ? `${d.correctN}명이 맞혔어요` : ''; }
+  if (d.phase === 'quizReveal') { $('sBig').textContent = d.q.answer; $('sWin').textContent = d.correctN ? `🎉 ${d.correctN}명이 맞혔어요!` : '아무도 맞히지 못했어요'; $('sNote').textContent = ''; }   // 누가 맞혔는지는 공개하지 않아요
   if (isImg) {
     const main = d.phase !== 'imgReveal' && d.q.imgs && d.q.imgs[0] || d.q.img;   // 지금 보여줄 큰 사진 (한 장씩 바뀌는 문제는 현재 힌트)
     if ($('sImg').dataset.u !== main) { $('sImg').dataset.u = main; $('sImg').src = main; }

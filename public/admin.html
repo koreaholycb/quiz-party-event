@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>2026 제1회 HI 오락실 · 관리자</title>
-<link rel="stylesheet" href="/stage.css?v=31">
-<link rel="stylesheet" href="/theme.css?v=31">
+<link rel="stylesheet" href="/stage.css?v=32">
+<link rel="stylesheet" href="/theme.css?v=32">
 <style>
 /* 관리자(진행용) 화면. 큰 화면은 /screen.html 을 빔프로젝터에 띄워요 */
 main{max-width:1280px}
@@ -162,8 +162,8 @@ kbd{font:inherit;font-size:.8em;border:1px solid rgba(0,0,0,.3);border-radius:6p
 
 </main>
 <script src="/socket.io/socket.io.js"></script>
-<script src="/vendor/qrcode.js?v=31"></script>
-<script src="/stage.js?v=31"></script>
+<script src="/vendor/qrcode.js?v=32"></script>
+<script src="/stage.js?v=32"></script>
 <script>
 const $ = id => document.getElementById(id), s = io();
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -171,7 +171,7 @@ const NAMES = { idle: '대기 중', quiz: '초성 퀴즈 진행 중', quizWait: 
   img: '이미지 퀴즈 진행 중', imgWon: '이미지 퀴즈 · 정답자 나옴', imgReveal: '이미지 퀴즈 정답 공개',
   vote: '다수결 눈치 게임 진행 중', voteWait: '시간 종료 · 결과 공개 대기', voteReveal: '다수결 결과 공개',
   intro: '게임 준비 화면 (규칙 안내)', raceCount: '달리기 준비', race: '달리기 진행 중', raceEnd: '달리기 종료', ready: '입장 완료 화면', gameEnd: '쉬는 시간', finalRank: '최종 순위 발표' };
-const PAGE_V = 'v31';
+const PAGE_V = 'v32';
 let pw = sessionStorage.getItem('pw') || '', last = null, awardOpen = false;
 Stage.mount($('preview'));
 
